@@ -6,7 +6,7 @@
 
 **Architecture:** WXT builds one codebase for both browsers (Manifest V3). A background script toggles the panel when the toolbar icon or Alt+Shift+I fires. A content script mounts a React app inside a WXT shadow-root UI, so site CSS cannot reach it. All reading and math lives in small pure modules under `src/lib/` (unit-tested with Vitest + happy-dom). Thin DOM adapters feed them, and React components under `src/ui/` only render their results.
 
-**Tech Stack:** WXT 0.20.x, TypeScript 5, React 19, Tailwind CSS 3.4 (PostCSS), Vitest 3 + happy-dom + @testing-library/react, npm.
+**Tech Stack:** WXT 0.21.x, TypeScript 7, React 19, Tailwind CSS 3.4 (PostCSS), Vitest 5 + happy-dom + @testing-library/react, npm.
 
 ## Global Constraints
 
@@ -157,7 +157,7 @@ export default defineConfig({
 import { defineConfig } from 'vitest/config';
 
 export default defineConfig({
-  esbuild: { jsx: 'automatic' },
+  oxc: { jsx: { runtime: 'automatic' } },
   test: {
     environment: 'happy-dom',
     globals: true,
