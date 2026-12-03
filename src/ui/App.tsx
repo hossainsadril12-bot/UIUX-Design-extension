@@ -5,7 +5,9 @@ import { themeItem, type Theme } from '../lib/theme';
 import { Details } from './Details';
 import { Overlay } from './Overlay';
 import { Panel } from './Panel';
+import { PickerSection } from './sections/PickerSection';
 import { useInspector } from './useInspector';
+import { usePixelPicker } from './usePixelPicker';
 
 export interface AppProps {
   host: HTMLElement;
@@ -15,7 +17,8 @@ export interface AppProps {
 export function App({ host, onClose }: AppProps) {
   const [theme, setTheme] = useState<Theme>('dark');
   const [inspecting, setInspecting] = useState(true);
-  const { hovered, selected, setSelected } = useInspector(host, inspecting);
+  const picker = usePixelPicker();
+  const { hovered, selected, setSelected } = useInspector(host, inspecting && picker.mode === 'idle');
 
   useEffect(() => {
     void themeItem.getValue().then(setTheme);
@@ -36,10 +39,14 @@ export function App({ host, onClose }: AppProps) {
       if (!action) return;
       e.preventDefault();
       e.stopImmediatePropagation();
-      if (action === 'toggle-inspect') setInspecting((v) => !v);
-      else if (action === 'exit') {
-        if (inspecting) setInspecting(false);
+      if (action === 'exit') {
+        if (picker.mode === 'awaiting-click') picker.cancel();
+        else if (inspecting) setInspecting(false);
         else onClose();
+      } else if (picker.mode !== 'idle') {
+        return;
+      } else if (action === 'toggle-inspect') {
+        setInspecting((v) => !v);
       } else if (selected) {
         const next = action === 'select-parent' ? getParentTarget(selected) : getChildTarget(selected);
         if (next) setSelected(next);
@@ -47,7 +54,7 @@ export function App({ host, onClose }: AppProps) {
     };
     window.addEventListener('keydown', onKey, true);
     return () => window.removeEventListener('keydown', onKey, true);
-  }, [inspecting, selected, onClose, setSelected]);
+  }, [inspecting, selected, onClose, setSelected, picker]);
 
   const toggleTheme = () => {
     const next: Theme = theme === 'dark' ? 'light' : 'dark';
@@ -56,9 +63,19 @@ export function App({ host, onClose }: AppProps) {
   };
 
   return (
-    <div className={theme === 'dark' ? 'dark' : undefined}>
+    <div
+      className={theme === 'dark' ? 'dark' : undefined}
+      style={{ visibility: picker.mode === 'capturing' ? 'hidden' : undefined }}
+    >
       <div className="pointer-events-none fixed inset-0 z-[2147483647]">
         <Overlay hovered={hovered} selected={selected} />
+        {picker.mode === 'awaiting-click' && (
+          <div
+            aria-label="Click to sample a pixel"
+            className="pointer-events-auto absolute inset-0 cursor-crosshair"
+            onClick={(e) => void picker.sampleAt(e.clientX, e.clientY)}
+          />
+        )}
         <Panel
           theme={theme}
           onToggleTheme={toggleTheme}
@@ -66,6 +83,7 @@ export function App({ host, onClose }: AppProps) {
           onToggleInspect={() => setInspecting((v) => !v)}
           onClose={onClose}
         >
+          <PickerSection picked={picker.picked} mode={picker.mode} onPick={() => void picker.start()} />
           <Details hovered={hovered} selected={selected} onSelect={setSelected} />
         </Panel>
       </div>

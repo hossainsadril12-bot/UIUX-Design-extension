@@ -5,6 +5,13 @@ vi.mock('../lib/theme', () => ({
   themeItem: { getValue: () => Promise.resolve('dark'), setValue: () => Promise.resolve() },
 }));
 
+vi.mock('../lib/pixel-pick', () => ({
+  hasEyeDropper: () => false,
+  pickWithEyeDropper: () => Promise.resolve(null),
+  captureTabPixel: () => Promise.resolve({ r: 1, g: 2, b: 3, a: 1 }),
+  nextFrames: () => Promise.resolve(),
+}));
+
 import { App } from './App';
 
 let host: HTMLElement;
@@ -56,6 +63,29 @@ describe('App key handling', () => {
     });
     key(document.body, 'i');
     expect(pressed()).toBe('false');
+  });
+
+  it('fallback picker: click overlay samples a pixel; Esc cancels first', async () => {
+    await act(async () => {
+      render(<App host={host} onClose={onClose} />, { container: host });
+    });
+    await act(async () => {
+      screen.getByText('Pick a pixel').click();
+    });
+    expect(screen.getByLabelText('Click to sample a pixel')).toBeTruthy();
+    key(document.body, 'Escape');
+    expect(screen.queryByLabelText('Click to sample a pixel')).toBeNull();
+    expect(pressed()).toBe('true');
+    expect(onClose).not.toHaveBeenCalled();
+
+    await act(async () => {
+      screen.getByText('Pick a pixel').click();
+    });
+    await act(async () => {
+      screen.getByLabelText('Click to sample a pixel').click();
+    });
+    expect(screen.getByText('#010203')).toBeTruthy();
+    expect(screen.queryByLabelText('Click to sample a pixel')).toBeNull();
   });
 
   it('Esc exits inspect, a second Esc closes', async () => {
