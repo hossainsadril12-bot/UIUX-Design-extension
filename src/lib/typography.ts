@@ -80,11 +80,24 @@ function googleFamilies(hrefs: string[]): Set<string> {
   return names;
 }
 
-const resolveUrl = (raw: string, base: string): string => {
+const resolveUrl = (raw: string, base: string): URL | null => {
   try {
-    return new URL(raw, base).href;
+    return new URL(raw, base);
   } catch {
-    return raw;
+    return null;
+  }
+};
+
+const GOOGLE_FONT_HOSTS = new Set(['fonts.gstatic.com', 'fonts.googleapis.com']);
+const isGoogleHost = (host: string): boolean => GOOGLE_FONT_HOSTS.has(host);
+const isAdobeHost = (host: string): boolean => host === 'typekit.net' || host.endsWith('.typekit.net');
+const isHttp = (u: URL): boolean => u.protocol === 'http:' || u.protocol === 'https:';
+
+const hrefHostIsAdobe = (href: string): boolean => {
+  try {
+    return isAdobeHost(new URL(href).hostname);
+  } catch {
+    return false;
   }
 };
 
@@ -97,19 +110,21 @@ export function findFontSource(family: string, inputs: FontInputs): FontSource {
   const faces = inputs.fontFaces.filter((f) => normalizeFamily(f.family) === name);
   const urls = faces.flatMap((f) => extractUrls(f.src).map((u) => resolveUrl(u, f.baseUrl)));
 
-  if (googleFamilies(inputs.stylesheetHrefs).has(name) || urls.some((u) => u.includes('fonts.gstatic.com'))) {
+  if (googleFamilies(inputs.stylesheetHrefs).has(name) || urls.some((u) => u !== null && isGoogleHost(u.hostname))) {
     return {
       kind: 'google',
       url: `https://fonts.google.com/specimen/${unquote(family).replace(/ /g, '+')}`,
     };
   }
-  if (urls.some((u) => u.includes('typekit.net'))) return { kind: 'adobe', url: adobeUrl(family) };
-  const firstUrl = urls[0];
-  if (firstUrl !== undefined) return { kind: 'self-hosted', url: firstUrl };
+  if (urls.some((u) => u !== null && isAdobeHost(u.hostname))) return { kind: 'adobe', url: adobeUrl(family) };
+  if (urls.length > 0) {
+    const first = urls[0];
+    return { kind: 'self-hosted', url: first && isHttp(first) ? first.href : null };
+  }
 
   const isWebFont = inputs.webFontFamilies.some((f) => normalizeFamily(f) === name);
   if (!isWebFont) return { kind: 'system', url: null };
-  if (inputs.stylesheetHrefs.some((h) => h.includes('typekit.net'))) {
+  if (inputs.stylesheetHrefs.some(hrefHostIsAdobe)) {
     return { kind: 'adobe', url: adobeUrl(family) };
   }
   return { kind: 'self-hosted', url: null };

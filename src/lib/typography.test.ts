@@ -120,6 +120,53 @@ describe('findFontSource', () => {
     expect(findFontSource('sans-serif', google)).toEqual({ kind: 'system', url: null });
   });
 
+  const faceWith = (src: string): FontInputs => ({
+    ...empty,
+    fontFaces: [{ family: 'Evil', src, baseUrl: 'https://example.com/css/site.css' }],
+    webFontFamilies: ['Evil'],
+  });
+
+  it('never returns a non-http(s) link', () => {
+    for (const src of [
+      'url("javascript:alert(1)")',
+      'url(data:font/woff2;base64,AAAA)',
+      'url(blob:https://example.com/abc)',
+    ]) {
+      expect(findFontSource('Evil', faceWith(src))).toEqual({ kind: 'self-hosted', url: null });
+    }
+  });
+
+  it('returns a null url when resolution fails', () => {
+    expect(findFontSource('Evil', faceWith('url("http://")'))).toEqual({
+      kind: 'self-hosted',
+      url: null,
+    });
+  });
+
+  it('does not treat a vendor string in the path or query as that vendor', () => {
+    expect(
+      findFontSource('Evil', faceWith('url("https://evil.test/fonts.gstatic.com/a.woff2")')),
+    ).toEqual({ kind: 'self-hosted', url: 'https://evil.test/fonts.gstatic.com/a.woff2' });
+    expect(
+      findFontSource('Evil', faceWith('url("https://evil.test/a.woff2?x=use.typekit.net")')),
+    ).toEqual({ kind: 'self-hosted', url: 'https://evil.test/a.woff2?x=use.typekit.net' });
+    expect(
+      findFontSource('Evil', faceWith('url("https://notfonts.gstatic.com.evil.test/a.woff2")')).kind,
+    ).toBe('self-hosted');
+  });
+
+  it('still detects vendors by hostname in font-face urls', () => {
+    expect(
+      findFontSource('Evil', faceWith('url("https://fonts.gstatic.com/s/x/a.woff2")')).kind,
+    ).toBe('google');
+    expect(
+      findFontSource('Evil', faceWith('url("https://use.typekit.net/af/a.woff2")')).kind,
+    ).toBe('adobe');
+    expect(
+      findFontSource('Evil', faceWith('url("https://p.typekit.net/af/a.woff2")')).kind,
+    ).toBe('adobe');
+  });
+
   it('reports an unreadable web font as self-hosted without a url', () => {
     expect(findFontSource('Mystery', { ...empty, webFontFamilies: ['Mystery'] })).toEqual({
       kind: 'self-hosted',
