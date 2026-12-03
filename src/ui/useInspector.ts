@@ -44,6 +44,7 @@ export function useInspector(host: HTMLElement, active: boolean): InspectorState
     const onClick = (e: MouseEvent) => {
       if (isOwn(e)) return;
       block(e);
+      if (e.detail === 0) return; // keyboard-activated click: coordinates are 0,0, not a pointer position
       const el = pageElementAt(e.clientX, e.clientY);
       if (el) setSelected(el);
     };
