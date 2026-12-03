@@ -15,7 +15,7 @@ export default defineBackground(() => {
       sender,
       sendResponse,
       (windowId) => browser.tabs.captureVisibleTab(windowId, { format: 'png' }),
-      browser.runtime.id,
+      browser.runtime.id, // must never come from the sender
     );
     return keepOpen ? true : undefined; // true keeps the channel open for the async response
   });

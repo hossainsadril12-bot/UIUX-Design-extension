@@ -1,3 +1,4 @@
+import { isTrusted } from '../../lib/trust';
 import { formatColor } from '../../lib/color';
 import type { RGBA } from '../../lib/types';
 import { FormatList, Swatch } from '../ColorBits';
@@ -16,7 +17,9 @@ export function PickerSection({ picked, mode, onPick }: PickerSectionProps) {
       <div className="flex items-center gap-2">
         <button
           type="button"
-          onClick={onPick}
+          onClick={(e) => {
+            if (isTrusted(e.nativeEvent)) onPick();
+          }}
           disabled={mode !== 'idle'}
           className="rounded-md border border-neutral-300 px-2 py-1 font-medium hover:bg-neutral-100 disabled:opacity-60 dark:border-neutral-700 dark:hover:bg-neutral-800"
         >

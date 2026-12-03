@@ -5,19 +5,29 @@ vi.mock('../lib/theme', () => ({
   themeItem: { getValue: () => Promise.resolve('dark'), setValue: () => Promise.resolve() },
 }));
 
+const capture = vi.hoisted(() => ({
+  impl: (): Promise<unknown> => Promise.resolve({ r: 1, g: 2, b: 3, a: 1 }),
+}));
+
 vi.mock('../lib/pixel-pick', () => ({
   hasEyeDropper: () => false,
   pickWithEyeDropper: () => Promise.resolve(null),
-  captureTabPixel: () => Promise.resolve({ r: 1, g: 2, b: 3, a: 1 }),
+  captureTabPixel: () => capture.impl(),
   nextFrames: () => Promise.resolve(),
 }));
 
+// happy-dom events are untrusted; tests flip this to simulate trusted/untrusted input.
+vi.mock('../lib/trust', () => ({ isTrusted: vi.fn(() => true) }));
+
+import { isTrusted } from '../lib/trust';
 import { App } from './App';
 
 let host: HTMLElement;
 let onClose: ReturnType<typeof vi.fn<() => void>>;
 
 beforeEach(() => {
+  vi.mocked(isTrusted).mockReturnValue(true);
+  capture.impl = () => Promise.resolve({ r: 1, g: 2, b: 3, a: 1 });
   document.body.innerHTML = '<div id="host"></div><div id="pageEl"></div>';
   host = document.getElementById('host')!;
   document.elementFromPoint = vi.fn(() => null);
@@ -97,5 +107,63 @@ describe('App key handling', () => {
     expect(onClose).not.toHaveBeenCalled();
     key(document.body, 'Escape');
     expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('Esc while capturing neither exits inspect nor closes the panel (M1)', async () => {
+    let resolve!: (v: unknown) => void;
+    capture.impl = () => new Promise((r) => (resolve = r));
+    await act(async () => {
+      render(<App host={host} onClose={onClose} />, { container: host });
+    });
+    await act(async () => {
+      screen.getByText('Pick a pixel').click();
+    });
+    await act(async () => {
+      screen.getByLabelText('Click to sample a pixel').click();
+    });
+    key(document.body, 'Escape');
+    key(document.body, 'Escape');
+    expect(pressed()).toBe('true');
+    expect(onClose).not.toHaveBeenCalled();
+    await act(async () => {
+      resolve({ r: 1, g: 2, b: 3, a: 1 });
+    });
+  });
+
+  it('ignores untrusted keydown (I1c)', async () => {
+    await act(async () => {
+      render(<App host={host} onClose={onClose} />);
+    });
+    vi.mocked(isTrusted).mockReturnValue(false);
+    key(document.body, 'i');
+    key(document.body, 'Escape');
+    expect(pressed()).toBe('true');
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it('ignores an untrusted click on Pick a pixel (I1c)', async () => {
+    await act(async () => {
+      render(<App host={host} onClose={onClose} />, { container: host });
+    });
+    vi.mocked(isTrusted).mockReturnValue(false);
+    await act(async () => {
+      screen.getByText('Pick a pixel').click();
+    });
+    expect(screen.queryByLabelText('Click to sample a pixel')).toBeNull();
+  });
+
+  it('ignores an untrusted click on the sample overlay (I1c)', async () => {
+    await act(async () => {
+      render(<App host={host} onClose={onClose} />, { container: host });
+    });
+    await act(async () => {
+      screen.getByText('Pick a pixel').click();
+    });
+    vi.mocked(isTrusted).mockReturnValue(false);
+    await act(async () => {
+      screen.getByLabelText('Click to sample a pixel').click();
+    });
+    expect(screen.getByLabelText('Click to sample a pixel')).toBeTruthy();
+    expect(screen.queryByText('#010203')).toBeNull();
   });
 });

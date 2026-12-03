@@ -2,7 +2,7 @@ import { isCaptureMessage, type CaptureResponse } from './messages';
 
 export interface CaptureSender {
   id?: string;
-  tab?: { windowId: number };
+  tab?: { windowId: number; active?: boolean };
 }
 
 /**
@@ -17,7 +17,7 @@ export function handleCapture(
   ownId: string,
 ): boolean {
   if (!isCaptureMessage(message)) return false;
-  if (sender.id !== ownId || !sender.tab) {
+  if (sender.id !== ownId || !sender.tab || sender.tab.active !== true) {
     sendResponse({ ok: false, error: 'Capture not allowed' });
     return false;
   }

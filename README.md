@@ -59,7 +59,7 @@ Manual test page: `npx --yes serve test-pages -l 4321`, then open `http://localh
 
 Run each item on the test page in Chrome (`npm run dev`) and again in Firefox (`npm run dev:firefox`). In Firefox, grant all-sites access first. Record pass or fail per browser.
 
-### Core checks (from the plan)
+### Core checks
 
 - [ ] 1. Alt+Shift+I opens the panel, and the toolbar icon toggles it.
 - [ ] 2. Hovering shows the box model overlay with a W×H label. Zoom the browser to 150%: the W×H values stay the same as at 100%.
@@ -83,10 +83,10 @@ Run each item on the test page in Chrome (`npm run dev`) and again in Firefox (`
 - [ ] 15. The Light/Dark toggle works.
 - [ ] 16. On `https://github.com` and one heavy site of your choice, the panel looks correct (site CSS does not leak in).
 
-### Deferred checks from earlier tasks
+### Edge-case checks
 
-- [ ] 17. Typing `i` in an `<input>` that lives inside a page's own shadow DOM does not toggle inspect (the test page input is in the light DOM, so use a site or a small page with an open shadow root).
-- [ ] 18. On a page with `html { font-size: 62.5% }`, panel text and spacing still look correct (rem in the panel is not affected by the site root size), and rem values shown for page elements use the page's root size.
+- [ ] 17. Typing `i` in an `<input>` that lives inside a page's own shadow DOM does not toggle inspect (use the "Shadow input (checklist item 17)" element on `test-pages/inspect.html`).
+- [ ] 18. On `test-pages/root-62.html` (`html { font-size: 62.5% }`), panel text and spacing still look correct (rem in the panel is not affected by the site root size), and rem values shown for page elements use the page's root size.
 - [ ] 19. Theme persistence: switch theme, close the panel, reopen it (and reload the page): the chosen theme is kept. Check a light-theme user does not see a long dark flash.
 - [ ] 20. Drag: the panel moves with the pointer and stays inside the viewport on every edge. Resize the window smaller and drag again.
 - [ ] 21. Scroll the mouse wheel over the breadcrumb: the selection moves to the parent or child, and the page does not scroll at the same time. Check the first wheel notch is not swallowed.
@@ -95,7 +95,7 @@ Run each item on the test page in Chrome (`npm run dev`) and again in Firefox (`
 - [ ] 24. Esc during a pick (while waiting for the click): the pick is cancelled, and the panel state is sane. Press Esc again and check what closes.
 - [ ] 25. A strict-CSP page with the Firefox picker (for example `github.com`): the pick works, or fails without breaking the panel.
 - [ ] 26. A self-hosted copy of a Google font (for example Inter served from the site's own domain): note whether the font source is wrongly labelled "Google Fonts".
-- [ ] 27. Inspect mode: rings and W×H label follow the element, a click is blocked from the page and locks the element, `I` toggles, Esc exits inspect and a second Esc closes the panel.
+- [ ] 27. Inspect mode: rings and W×H label follow the element, a click is blocked from the page and locks the element, `I` toggles, ↑/↓ move the selection, Esc exits inspect and a second Esc closes the panel.
 - [ ] 28. Scroll the page while an element is locked: the overlay keeps tracking it.
 - [ ] 29. While inspecting, the panel's own buttons (theme, copy, picker, close) still work.
 - [ ] 30. Breadcrumb: clicking a crumb selects that ancestor. Every section of the details view renders for a normal element.

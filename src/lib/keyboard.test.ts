@@ -24,6 +24,10 @@ describe('mapKey', () => {
     expect(mapKey(key('ArrowDown'), state)).toBe('select-child');
     expect(mapKey(key('ArrowUp'), { inspecting: true, hasSelection: false })).toBeNull();
   });
+  it('ignores arrows when inspect is off', () => {
+    expect(mapKey(key('ArrowUp'), { inspecting: false, hasSelection: true })).toBeNull();
+    expect(mapKey(key('ArrowDown'), { inspecting: false, hasSelection: true })).toBeNull();
+  });
   it('ignores modified keys, editable targets and unbound keys', () => {
     expect(mapKey(key('i', { ctrlKey: true }), state)).toBeNull();
     expect(mapKey(key('i', { metaKey: true }), state)).toBeNull();

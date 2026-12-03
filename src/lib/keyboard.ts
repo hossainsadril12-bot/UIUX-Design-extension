@@ -22,9 +22,9 @@ export function mapKey(input: KeyInput, state: KeyState): KeyAction | null {
     case 'Escape':
       return 'exit';
     case 'ArrowUp':
-      return state.hasSelection ? 'select-parent' : null;
+      return state.inspecting && state.hasSelection ? 'select-parent' : null;
     case 'ArrowDown':
-      return state.hasSelection ? 'select-child' : null;
+      return state.inspecting && state.hasSelection ? 'select-child' : null;
     default:
       return null;
   }

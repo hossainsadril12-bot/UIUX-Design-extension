@@ -34,8 +34,14 @@
       <canvas id="swatch" width="160" height="40"></canvas>
       <p><a href="https://example.com">A link that must not navigate while inspecting</a></p>
       <p><input placeholder="Type i here: inspect mode must not toggle" /></p>
+      <div id="shadow-host"><span>Shadow input (checklist item 17)</span></div>
     </main>
     <script>
+      const shadowRoot = document.getElementById('shadow-host').attachShadow({ mode: 'open' });
+      const shadowInput = document.createElement('input');
+      shadowInput.placeholder = 'Shadow input (checklist item 17)';
+      shadowRoot.appendChild(shadowInput);
+
       const ctx = document.getElementById('swatch').getContext('2d');
       ctx.fillStyle = '#f59e0b';
       ctx.fillRect(0, 0, 80, 40);

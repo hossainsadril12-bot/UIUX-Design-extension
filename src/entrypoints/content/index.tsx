@@ -26,6 +26,7 @@ export default defineContentScript({
       try {
         ui = await createShadowRootUi(ctx, {
           name: 'pixel-lens-ui',
+          mode: 'closed',
           position: 'inline',
           anchor: 'body',
           append: 'last',
