@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Pixel Lens test page</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;700&display=swap" rel="stylesheet" />
+    <style>
+      :root { --brand: #3b82f6; --ink: #111827; --line: #d1d5db; --surface: #ffffff; }
+      body { margin: 0; font-family: Inter, sans-serif; color: var(--ink); background: #f3f4f6; }
+      main { max-width: 720px; margin: 40px auto; padding: 24px; background: var(--surface); }
+      .btn { padding: 12px 20px; border: 0; border-radius: 8px; background-color: var(--brand); color: #fff; font-size: 16px; font-weight: 700; }
+      .card { margin-top: 24px; padding: 16px; border: 1px solid var(--line); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.1), 0 4px 12px rgba(59, 130, 246, 0.25); }
+      .hero { margin-top: 24px; height: 120px; background-image: linear-gradient(90deg, #e11d48, #3b82f6); }
+      .hero p { margin: 0; padding: 48px 16px; color: #ffffff; }
+      .fallback { font-family: "NotARealFont", Georgia, serif; font-size: 20px; line-height: 1.5; letter-spacing: 0.02em; text-transform: uppercase; }
+      .low-contrast { color: #9ca3af; }
+      .rem { font-size: 1.25rem; margin: 1rem 0; }
+      .icon { fill: #10b981; stroke: #065f46; stroke-width: 2; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Pixel Lens test page</h1>
+      <div><div><button class="btn">Primary action</button></div></div>
+      <section class="card">
+        <p>Card with a variable border and two shadows.</p>
+        <p class="low-contrast">Low contrast text (should fail AA).</p>
+      </section>
+      <div class="hero"><p>Text on a gradient (contrast is approximate)</p></div>
+      <p class="fallback">Fallback font text</p>
+      <p class="rem">1.25rem text with 1rem margin</p>
+      <svg width="48" height="48" viewBox="0 0 48 48"><circle class="icon" cx="24" cy="24" r="20" /></svg>
+      <canvas id="swatch" width="160" height="40"></canvas>
+      <p><a href="https://example.com">A link that must not navigate while inspecting</a></p>
+      <p><input placeholder="Type i here: inspect mode must not toggle" /></p>
+    </main>
+    <script>
+      const ctx = document.getElementById('swatch').getContext('2d');
+      ctx.fillStyle = '#f59e0b';
+      ctx.fillRect(0, 0, 80, 40);
+      ctx.fillStyle = '#7c3aed';
+      ctx.fillRect(80, 0, 80, 40);
+    </script>
+  </body>
+</html>
