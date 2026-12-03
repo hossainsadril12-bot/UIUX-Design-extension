@@ -1,4 +1,11 @@
-import { elementLabel } from '../lib/element-tree';
+import { useMemo } from 'react';
+import { elementLabel, getChildTarget, getParentTarget } from '../lib/element-tree';
+import { createInspectDeps, inspectElement } from '../lib/inspect';
+import type { InspectData } from '../lib/types';
+import { Breadcrumb } from './sections/Breadcrumb';
+import { BoxSection } from './sections/BoxSection';
+import { ColorSection } from './sections/ColorSection';
+import { TypographySection } from './sections/TypographySection';
 
 export interface DetailsProps {
   hovered: Element | null;
@@ -6,17 +13,44 @@ export interface DetailsProps {
   onSelect: (el: Element) => void;
 }
 
-export function Details({ hovered, selected }: DetailsProps) {
-  const target = selected ?? hovered;
-  if (!target) {
-    return <p className="px-3 py-3 text-neutral-500">Hover an element. Click to lock it.</p>;
+type Result = { data: InspectData } | { error: string } | null;
+
+export function Details({ hovered, selected, onSelect }: DetailsProps) {
+  const result = useMemo<Result>(() => {
+    if (!selected || !selected.isConnected) return null;
+    try {
+      return { data: inspectElement(selected, createInspectDeps(selected.ownerDocument)) };
+    } catch {
+      return { error: 'Could not read this element.' };
+    }
+  }, [selected]);
+
+  if (!result) {
+    return (
+      <div className="px-3 py-3 text-neutral-500">
+        <p>Hover an element. Click to lock it.</p>
+        {hovered && (
+          <p className="mt-1 font-mono text-neutral-700 dark:text-neutral-300">{elementLabel(hovered)}</p>
+        )}
+      </div>
+    );
   }
+  if ('error' in result) {
+    return <p className="px-3 py-3 text-red-600 dark:text-red-400">{result.error}</p>;
+  }
+
+  const { data } = result;
+  const step = (direction: 'parent' | 'child') => {
+    const next = direction === 'parent' ? getParentTarget(data.element) : getChildTarget(data.element);
+    if (next) onSelect(next);
+  };
+
   return (
-    <div className="px-3 py-3">
-      <p className="font-mono">{elementLabel(target)}</p>
-      <p className="mt-1 text-neutral-500">
-        {selected ? 'Locked. ↑ parent, ↓ child, Esc exits inspect.' : 'Click to lock.'}
-      </p>
-    </div>
+    <>
+      <Breadcrumb crumbs={data.crumbs} onSelect={onSelect} onWheelStep={step} />
+      <ColorSection colors={data.colors} />
+      <TypographySection typography={data.typography} rootFontSize={data.rootFontSize} />
+      <BoxSection box={data.box} rootFontSize={data.rootFontSize} />
+    </>
   );
 }
