@@ -1,0 +1,115 @@
+import { fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+vi.mock('../../lib/clipboard', () => ({ copyText: vi.fn(() => Promise.resolve(true)) }));
+
+import { copyText } from '../../lib/clipboard';
+import { createEditStore, type EditStore } from '../../lib/style-edit';
+import type { BoxModel, LayoutInfo } from '../../lib/types';
+import { LayoutSection } from './LayoutSection';
+
+const box = (padding = { top: 12, right: 24, bottom: 12, left: 24 }): BoxModel => ({
+  width: 176,
+  height: 44,
+  margin: { top: 16, right: 0, bottom: 16, left: 0 },
+  border: { top: 0, right: 0, bottom: 0, left: 0 },
+  padding,
+});
+const flex: LayoutInfo = { display: 'flex', kind: 'flex', label: 'flex row', rowGap: 8, columnGap: 8 };
+const block: LayoutInfo = { display: 'block', kind: 'other', label: 'block', rowGap: 0, columnGap: 0 };
+
+let el: HTMLElement;
+let edits: EditStore;
+
+beforeEach(() => {
+  el = document.createElement('button');
+  el.setAttribute('style', 'padding: 12px 24px; margin: 16px 0; display: flex; gap: 8px');
+  document.body.appendChild(el);
+  edits = createEditStore();
+  vi.mocked(copyText).mockClear();
+});
+afterEach(() => {
+  document.body.innerHTML = '';
+});
+
+const renderIt = (over: Partial<Parameters<typeof LayoutSection>[0]> = {}) =>
+  render(<LayoutSection element={el} box={box()} layout={flex} rootFontSize={16} gaps={[]} edits={edits} {...over} />);
+
+describe('LayoutSection', () => {
+  it('shows size and layout label, two padding fields and four margin fields', () => {
+    renderIt();
+    expect(screen.getByText('176 × 44 · flex row')).toBeTruthy();
+    expect((screen.getByLabelText('padding horizontal') as HTMLInputElement).value).toBe('24');
+    expect((screen.getByLabelText('padding vertical') as HTMLInputElement).value).toBe('12');
+    expect(screen.queryByLabelText('padding top')).toBeNull();
+    expect((screen.getByLabelText('margin top') as HTMLInputElement).value).toBe('16');
+    expect(screen.getByLabelText('margin left')).toBeTruthy();
+  });
+
+  it('editing horizontal padding writes both sides as !important and marks the section edited', () => {
+    renderIt();
+    const h = screen.getByLabelText('padding horizontal');
+    fireEvent.change(h, { target: { value: '32' } });
+    fireEvent.keyDown(h, { key: 'Enter' });
+    expect(el.style.getPropertyValue('padding-left')).toBe('32px');
+    expect(el.style.getPropertyValue('padding-right')).toBe('32px');
+    expect(el.style.getPropertyPriority('padding-left')).toBe('important');
+    expect(edits.changes(el)).toEqual({ 'padding-left': '32px', 'padding-right': '32px' });
+  });
+
+  it('opens four padding fields when sides differ or the toggle is pressed', () => {
+    const { unmount } = renderIt({ box: box({ top: 1, right: 2, bottom: 3, left: 4 }) });
+    expect(screen.getByLabelText('padding top')).toBeTruthy();
+    unmount();
+    renderIt();
+    fireEvent.click(screen.getByLabelText('Edit each side'));
+    expect(screen.getByLabelText('padding top')).toBeTruthy();
+    expect(screen.getByLabelText('Edit each side').getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('shows gap fields only for flex and grid', () => {
+    const { unmount } = renderIt();
+    expect(screen.getByLabelText('column gap')).toBeTruthy();
+    expect(screen.getByLabelText('row gap')).toBeTruthy();
+    unmount();
+    renderIt({ layout: block });
+    expect(screen.queryByLabelText('row gap')).toBeNull();
+  });
+
+  it('lists sibling gaps in ↑ ↓ → ← order, "none" for a missing side, and copies on click', async () => {
+    const sib = document.createElement('h2');
+    renderIt({
+      gaps: [
+        { side: 'top', element: sib, label: 'h2.title', gap: 24, segment: { axis: 'y', x1: 0, y1: 0, x2: 0, y2: 24, length: 24 } },
+      ],
+    });
+    const card = screen.getByTitle('1.5rem · click to copy');
+    expect(card.textContent).toContain('↑ h2.title');
+    expect(card.textContent).toContain('24px');
+    expect(screen.getByText('↓ none')).toBeTruthy();
+    expect(screen.getByText('→ none')).toBeTruthy();
+    expect(screen.getByText('← none')).toBeTruthy();
+    fireEvent.click(card);
+    expect(copyText).toHaveBeenCalledWith('24px');
+  });
+
+  it('Reset, Reset all and Copy CSS', () => {
+    edits.apply(el, 'padding-left', '32px');
+    edits.apply(el, 'padding-right', '32px');
+    renderIt();
+    expect(screen.getByText('edited')).toBeTruthy();
+    expect(screen.getByText('padding: 12px 32px;')).toBeTruthy();
+    fireEvent.click(screen.getByText('Copy CSS'));
+    expect(copyText).toHaveBeenCalledWith('padding: 12px 32px;');
+    fireEvent.click(screen.getByText('Reset'));
+    expect(el.style.getPropertyValue('padding-left')).toBe('24px');
+    expect(edits.isEdited(el)).toBe(false);
+  });
+
+  it('disables Reset, Reset all and Copy CSS with no edits', () => {
+    renderIt();
+    expect((screen.getByText('Reset') as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByText('Reset all') as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByText('Copy CSS') as HTMLButtonElement).disabled).toBe(true);
+  });
+});
