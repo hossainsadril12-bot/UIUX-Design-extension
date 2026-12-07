@@ -137,3 +137,38 @@ export function createEditStore(): EditStore {
     },
   };
 }
+
+const SIDES = ['top', 'right', 'bottom', 'left'] as const;
+
+function collapseSides([t, r, b, l]: [string, string, string, string]): string {
+  if (t === r && r === b && b === l) return t;
+  if (t === b && r === l) return `${t} ${r}`;
+  if (r === l) return `${t} ${r} ${b}`;
+  return `${t} ${r} ${b} ${l}`;
+}
+
+export function buildCss(changes: Record<string, string>, current: (property: string) => string): string {
+  const lines: string[] = [];
+  const done = new Set<string>();
+  const valueOf = (p: string) => changes[p] ?? current(p);
+
+  for (const box of ['padding', 'margin']) {
+    const sides = SIDES.map((s) => `${box}-${s}`);
+    if (!sides.some((p) => p in changes)) continue;
+    lines.push(`${box}: ${collapseSides(sides.map(valueOf) as [string, string, string, string])};`);
+    for (const p of sides) done.add(p);
+  }
+
+  if ('row-gap' in changes || 'column-gap' in changes) {
+    const row = valueOf('row-gap');
+    const column = valueOf('column-gap');
+    lines.push(row === column ? `gap: ${row};` : `gap: ${row} ${column};`);
+    done.add('row-gap');
+    done.add('column-gap');
+  }
+
+  for (const [property, value] of Object.entries(changes)) {
+    if (!done.has(property)) lines.push(`${property}: ${value};`);
+  }
+  return lines.join('\n');
+}

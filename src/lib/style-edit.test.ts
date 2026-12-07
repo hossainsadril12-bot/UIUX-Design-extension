@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { allowsNegative, clampSpacing, createEditStore, nudge, parseLength, SPACING_PROPS } from './style-edit';
+import {
+  allowsNegative,
+  buildCss,
+  clampSpacing,
+  createEditStore,
+  nudge,
+  parseLength,
+  SPACING_PROPS,
+} from './style-edit';
 
 describe('parseLength', () => {
   it('reads bare numbers and px as px', () => {
@@ -126,5 +134,45 @@ describe('createEditStore', () => {
 
   it('changes() of an unedited element is empty', () => {
     expect(createEditStore().changes(make())).toEqual({});
+  });
+});
+
+describe('buildCss', () => {
+  const computed: Record<string, string> = {
+    'padding-top': '12px',
+    'padding-right': '24px',
+    'padding-bottom': '12px',
+    'padding-left': '24px',
+    'margin-top': '16px',
+    'margin-right': '0px',
+    'margin-bottom': '16px',
+    'margin-left': '0px',
+    'row-gap': '8px',
+    'column-gap': '8px',
+  };
+  const current = (p: string) => computed[p] ?? '';
+
+  it('is empty without changes', () => {
+    expect(buildCss({}, current)).toBe('');
+  });
+
+  it('collapses padding with current values for unchanged sides (spec example)', () => {
+    expect(
+      buildCss({ 'padding-left': '32px', 'padding-right': '32px', 'row-gap': '16px', 'column-gap': '16px' }, current),
+    ).toBe('padding: 12px 32px;\ngap: 16px;');
+  });
+
+  it('uses the shortest shorthand', () => {
+    expect(buildCss({ 'padding-top': '24px', 'padding-bottom': '24px' }, current)).toBe('padding: 24px;');
+    expect(buildCss({ 'margin-top': '4px' }, current)).toBe('margin: 4px 0px 16px;');
+    expect(buildCss({ 'margin-left': '8px' }, current)).toBe('margin: 16px 0px 16px 8px;');
+  });
+
+  it('writes two gap values when row and column differ', () => {
+    expect(buildCss({ 'column-gap': '20px' }, current)).toBe('gap: 8px 20px;');
+  });
+
+  it('keeps other properties as they are (Phase 4 reuse)', () => {
+    expect(buildCss({ color: 'red' }, current)).toBe('color: red;');
   });
 });
