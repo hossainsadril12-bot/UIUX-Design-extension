@@ -1,4 +1,4 @@
-import { useState, type KeyboardEvent, type ReactNode } from 'react';
+import { useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { clampSpacing, nudge, parseLength, type SpacingProp } from '../lib/style-edit';
 import { formatNumber } from '../lib/units';
 
@@ -14,6 +14,7 @@ export interface SpacingFieldProps {
 
 export function SpacingField({ label, property, value, edited, rootFontSize, prefix, onCommit }: SpacingFieldProps) {
   const [draft, setDraft] = useState<string | null>(null);
+  const liveDraft = useRef<string | null>(null);
   const shown = draft ?? formatNumber(value);
 
   const commitPx = (px: number) => {
@@ -22,8 +23,10 @@ export function SpacingField({ label, property, value, edited, rootFontSize, pre
   };
 
   const commitDraft = () => {
-    if (draft === null) return;
-    const px = parseLength(draft, rootFontSize);
+    const typed = liveDraft.current;
+    if (typed === null) return;
+    liveDraft.current = null;
+    const px = parseLength(typed, rootFontSize);
     setDraft(null);
     if (px !== null) commitPx(px);
   };
@@ -34,11 +37,13 @@ export function SpacingField({ label, property, value, edited, rootFontSize, pre
       commitDraft();
     } else if (e.key === 'Escape') {
       e.preventDefault();
+      liveDraft.current = null;
       setDraft(null);
       e.currentTarget.blur();
     } else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
       e.preventDefault();
-      const base = (draft !== null ? parseLength(draft, rootFontSize) : null) ?? value;
+      const base = (liveDraft.current !== null ? parseLength(liveDraft.current, rootFontSize) : null) ?? value;
+      liveDraft.current = null;
       setDraft(null);
       commitPx(nudge(base, e.key === 'ArrowUp' ? 1 : -1, e.shiftKey));
     }
@@ -52,7 +57,10 @@ export function SpacingField({ label, property, value, edited, rootFontSize, pre
         inputMode="decimal"
         data-edited={edited ? 'true' : 'false'}
         value={shown}
-        onChange={(e) => setDraft(e.target.value)}
+        onChange={(e) => {
+          liveDraft.current = e.target.value;
+          setDraft(e.target.value);
+        }}
         onKeyDown={onKeyDown}
         onBlur={commitDraft}
         className={`w-full min-w-0 bg-transparent font-mono text-xs outline-none ${edited ? 'font-semibold text-sky-600 dark:text-sky-400' : ''}`}

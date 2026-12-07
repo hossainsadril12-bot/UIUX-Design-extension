@@ -45,6 +45,15 @@ describe('SpacingField', () => {
     expect(onCommit).not.toHaveBeenCalled();
   });
 
+  it('Escape on a focused field never commits (real blur fires during handler)', () => {
+    const { onCommit, input } = setup();
+    input.focus();
+    fireEvent.change(input, { target: { value: '99' } });
+    fireEvent.keyDown(input, { key: 'Escape' });
+    expect(onCommit).not.toHaveBeenCalled();
+    expect(input.value).toBe('24');
+  });
+
   it('arrows nudge by 1, Shift by 10', () => {
     const { onCommit, input } = setup();
     fireEvent.keyDown(input, { key: 'ArrowUp' });
