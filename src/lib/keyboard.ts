@@ -1,4 +1,4 @@
-export type KeyAction = 'toggle-inspect' | 'exit' | 'select-parent' | 'select-child';
+export type KeyAction = 'toggle-inspect' | 'toggle-measure' | 'exit' | 'select-parent' | 'select-child';
 
 export interface KeyInput {
   key: string;
@@ -19,6 +19,9 @@ export function mapKey(input: KeyInput, state: KeyState): KeyAction | null {
     case 'i':
     case 'I':
       return 'toggle-inspect';
+    case 'm':
+    case 'M':
+      return state.inspecting && state.hasSelection ? 'toggle-measure' : null;
     case 'Escape':
       return 'exit';
     case 'ArrowUp':
@@ -38,4 +41,35 @@ export function isEditableTarget(target: EventTarget | null): boolean {
   if (el.isContentEditable) return true;
   const attr = el.getAttribute('contenteditable');
   return attr === '' || attr === 'true' || attr === 'plaintext-only';
+}
+
+export interface ExitState {
+  picking: boolean;
+  busy: boolean;
+  measuring: boolean;
+  inspecting: boolean;
+}
+
+export type ExitStep = 'cancel-pick' | 'ignore' | 'exit-measure' | 'exit-inspect' | 'close';
+
+export function exitStep(s: ExitState): ExitStep {
+  if (s.picking) return 'cancel-pick';
+  if (s.busy) return 'ignore';
+  if (s.measuring) return 'exit-measure';
+  if (s.inspecting) return 'exit-inspect';
+  return 'close';
+}
+
+export function keyTarget(
+  path: EventTarget[],
+  fallback: EventTarget | null,
+  host: Element,
+  uiRoot: Node | null,
+): EventTarget | null {
+  const first = path[0] ?? fallback;
+  if (first === host && uiRoot && 'activeElement' in uiRoot) {
+    const active = (uiRoot as unknown as DocumentOrShadowRoot).activeElement;
+    if (active) return active;
+  }
+  return first;
 }

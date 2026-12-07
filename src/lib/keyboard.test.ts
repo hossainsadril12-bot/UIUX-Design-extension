@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
-import { isEditableTarget, mapKey, type KeyInput } from './keyboard';
+import { afterEach, describe, expect, it } from 'vitest';
+import { exitStep, isEditableTarget, keyTarget, mapKey, type KeyInput } from './keyboard';
 
 const key = (k: string, extra: Partial<KeyInput> = {}): KeyInput => ({
   key: k,
@@ -34,7 +34,59 @@ describe('mapKey', () => {
     expect(mapKey(key('i', { altKey: true }), state)).toBeNull();
     expect(mapKey(key('i', { targetIsEditable: true }), state)).toBeNull();
     expect(mapKey(key('Escape', { targetIsEditable: true }), state)).toBeNull();
-    expect(mapKey(key('m'), state)).toBeNull();
+    expect(mapKey(key('x'), state)).toBeNull();
+  });
+});
+
+describe('M key', () => {
+  it('maps m/M to toggle-measure only while inspecting with a selection', () => {
+    expect(mapKey(key('m'), state)).toBe('toggle-measure');
+    expect(mapKey(key('M'), state)).toBe('toggle-measure');
+    expect(mapKey(key('m'), { inspecting: true, hasSelection: false })).toBeNull();
+    expect(mapKey(key('m'), { inspecting: false, hasSelection: true })).toBeNull();
+    expect(mapKey(key('m', { targetIsEditable: true }), state)).toBeNull();
+    expect(mapKey(key('m', { altKey: true }), state)).toBeNull();
+  });
+});
+
+describe('exitStep', () => {
+  const base = { picking: false, busy: false, measuring: false, inspecting: false };
+  it('follows: cancel pick, then measure, then inspect, then close', () => {
+    expect(exitStep({ ...base, picking: true, measuring: true, inspecting: true })).toBe('cancel-pick');
+    expect(exitStep({ ...base, busy: true, measuring: true })).toBe('ignore');
+    expect(exitStep({ ...base, measuring: true, inspecting: true })).toBe('exit-measure');
+    expect(exitStep({ ...base, inspecting: true })).toBe('exit-inspect');
+    expect(exitStep(base)).toBe('close');
+  });
+});
+
+describe('keyTarget', () => {
+  // a focused input left in the body breaks happy-dom's shadow activeElement lookup
+  afterEach(() => {
+    document.body.replaceChildren();
+  });
+
+  it('returns the focused element inside our shadow root when the path starts at the host', () => {
+    const host = document.createElement('div');
+    const root = host.attachShadow({ mode: 'open' });
+    const input = document.createElement('input');
+    root.appendChild(input);
+    document.body.appendChild(host);
+    input.focus();
+    expect(keyTarget([host, document.body], host, host, root)).toBe(input);
+  });
+
+  it('returns path[0] for page targets, or the fallback for an empty path', () => {
+    const host = document.createElement('div');
+    const page = document.createElement('p');
+    expect(keyTarget([page], page, host, null)).toBe(page);
+    expect(keyTarget([], page, host, null)).toBe(page);
+  });
+
+  it('returns the host when our root has nothing focused', () => {
+    const host = document.createElement('div');
+    const root = host.attachShadow({ mode: 'open' });
+    expect(keyTarget([host], host, host, root)).toBe(host);
   });
 });
 
