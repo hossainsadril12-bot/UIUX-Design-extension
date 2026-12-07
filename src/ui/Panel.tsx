@@ -8,6 +8,7 @@ export interface PanelProps {
   theme: Theme;
   onToggleTheme: () => void;
   inspecting: boolean;
+  measuring: boolean;
   onToggleInspect: () => void;
   onClose: () => void;
   children: ReactNode;
@@ -20,6 +21,7 @@ export function Panel({
   theme,
   onToggleTheme,
   inspecting,
+  measuring,
   onToggleInspect,
   onClose,
   children,
@@ -53,6 +55,11 @@ export function Panel({
         >
           Inspect
         </button>
+        {measuring && (
+          <span className="rounded-md bg-sky-500/15 px-2 py-1 text-[11px] font-medium text-sky-700 dark:text-sky-300">
+            Measuring · M/Esc to exit
+          </span>
+        )}
         <span className="flex-1" />
         <button type="button" title="Toggle theme" onClick={onToggleTheme} className={iconButton}>
           {theme === 'dark' ? 'Light' : 'Dark'}

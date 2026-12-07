@@ -7,12 +7,14 @@ import {
   type ShadowRootContentScriptUi,
 } from '#imports';
 import { isToggleMessage } from '@/lib/messages';
+import { createEditStore } from '@/lib/style-edit';
 import { App } from '@/ui/App';
 
 export default defineContentScript({
   matches: ['<all_urls>'],
   cssInjectionMode: 'ui',
   main(ctx) {
+    const edits = createEditStore();
     let ui: ShadowRootContentScriptUi<ReactDOM.Root> | null = null;
     let opening = false;
 
@@ -32,7 +34,7 @@ export default defineContentScript({
           append: 'last',
           onMount(container, _shadow, shadowHost) {
             const root = ReactDOM.createRoot(container);
-            root.render(<App host={shadowHost} onClose={close} />);
+            root.render(<App host={shadowHost} edits={edits} onClose={close} />);
             return root;
           },
           onRemove(root) {

@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Details } from './Details';
+import { createEditStore } from '../lib/style-edit';
 
 beforeEach(() => {
   // happy-dom has no FontFaceSet; real browsers do.
@@ -13,7 +14,7 @@ afterEach(() => {
 
 describe('Details', () => {
   it('shows the hint when nothing is selected', () => {
-    render(<Details hovered={null} selected={null} onSelect={() => {}} />);
+    render(<Details hovered={null} selected={null} onSelect={() => {}} edits={createEditStore()} editVersion={0} />);
     expect(screen.getByText('Hover an element. Click to lock it.')).toBeTruthy();
   });
 
@@ -25,7 +26,7 @@ describe('Details', () => {
     parent.appendChild(child);
     document.body.appendChild(parent);
     const onSelect = vi.fn();
-    render(<Details hovered={null} selected={child} onSelect={onSelect} />);
+    render(<Details hovered={null} selected={child} onSelect={onSelect} edits={createEditStore()} editVersion={0} />);
     const nav = screen.getByRole('navigation', { name: 'Element path' });
     const buttons = nav.querySelectorAll('button');
     expect(buttons.length).toBeGreaterThan(1);
@@ -42,7 +43,7 @@ describe('Details', () => {
     parent.appendChild(child);
     document.body.appendChild(parent);
     const onSelect = vi.fn();
-    render(<Details hovered={null} selected={child} onSelect={onSelect} />);
+    render(<Details hovered={null} selected={child} onSelect={onSelect} edits={createEditStore()} editVersion={0} />);
     fireEvent.wheel(screen.getByRole('navigation', { name: 'Element path' }), { deltaY: -10 });
     expect(onSelect).toHaveBeenCalledTimes(1);
   });
