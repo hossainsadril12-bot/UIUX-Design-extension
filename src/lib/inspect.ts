@@ -1,4 +1,4 @@
-import { getBoxModel } from './box-model';
+import { getBoxModel, getLayoutInfo } from './box-model';
 import { extractColorTokens, formatColor, parseCssColor } from './color';
 import { evaluateContrast, isLargeText, resolveBackground } from './contrast';
 import { collectStyleRules } from './css-rules';
@@ -163,6 +163,7 @@ export function inspectElement(el: Element, deps: InspectDeps): InspectData {
     label: elementLabel(el),
     crumbs: getBreadcrumb(el),
     box: getBoxModel(style, rect),
+    layout: getLayoutInfo(style),
     colors: collectColors(el, style, deps),
     typography: hasDirectText(el) ? readTypography(el, style, deps) : null,
     rootFontSize: deps.rootFontSize,

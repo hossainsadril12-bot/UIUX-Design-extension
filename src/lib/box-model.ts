@@ -1,4 +1,4 @@
-import type { BoxModel, BoxRects, Edges, RectLike, StyleLike } from './types';
+import type { BoxModel, BoxRects, Edges, LayoutInfo, RectLike, StyleLike } from './types';
 
 const px = (style: StyleLike, property: string): number => {
   const value = parseFloat(style.getPropertyValue(property));
@@ -41,4 +41,17 @@ export function getBoxRects(rect: RectLike, box: BoxModel): BoxRects {
     padding,
     content: adjust(padding, box.padding, -1),
   };
+}
+
+export function getLayoutInfo(style: StyleLike): LayoutInfo {
+  const display = style.getPropertyValue('display') || 'inline';
+  const kind = display === 'flex' || display === 'inline-flex'
+    ? 'flex'
+    : display === 'grid' || display === 'inline-grid'
+      ? 'grid'
+      : 'other';
+  const direction = style.getPropertyValue('flex-direction');
+  const label =
+    kind === 'flex' ? `flex ${direction.startsWith('column') ? 'column' : 'row'}` : kind === 'grid' ? 'grid' : display;
+  return { display, kind, label, rowGap: px(style, 'row-gap'), columnGap: px(style, 'column-gap') };
 }

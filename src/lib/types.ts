@@ -36,6 +36,18 @@ export interface BoxModel {
   padding: Edges;
 }
 
+export type LayoutKind = 'flex' | 'grid' | 'other';
+
+export interface LayoutInfo {
+  display: string;
+  kind: LayoutKind;
+  /** "flex row", "flex column", "grid", or the display value ("block", "inline", …). */
+  label: string;
+  /** CSS px; 0 for "normal". */
+  rowGap: number;
+  columnGap: number;
+}
+
 export interface BoxRects {
   margin: RectLike;
   border: RectLike;
@@ -126,6 +138,7 @@ export interface InspectData {
   label: string;
   crumbs: Crumb[];
   box: BoxModel;
+  layout: LayoutInfo;
   colors: ColorEntry[];
   typography: TypographyInfo | null;
   rootFontSize: number;
