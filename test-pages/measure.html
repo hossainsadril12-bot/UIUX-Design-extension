@@ -1,0 +1,32 @@
+<!-- test-pages/measure.html -->
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Pixel Lens: measure QA</title>
+<style>
+  body { font-family: system-ui, sans-serif; margin: 40px; }
+  .card { width: 320px; padding: 24px; border: 1px solid #ddd; border-radius: 8px; }
+  .title { margin: 0 0 24px; font-size: 20px; }
+  .cta { display: flex; gap: 8px; padding: 12px 24px; margin: 16px 0; border: 0; background: #222; color: #fff; }
+  .note { margin: 0; }
+  .row { display: flex; gap: 16px; margin-top: 40px; }
+  .row > div { width: 80px; height: 40px; background: #cde; }
+  .grid { display: grid; grid-template-columns: repeat(3, 60px); gap: 12px 20px; margin-top: 40px; }
+  .grid > div { height: 30px; background: #edc; }
+  .hidden { visibility: hidden; height: 10px; }
+  .important { padding: 10px !important; background: #fec; margin-top: 40px; }
+</style>
+</head>
+<body>
+  <div class="card">
+    <h2 class="title">Sibling gaps</h2>
+    <button class="cta"><span>Get</span><span>started</span></button>
+    <div class="hidden">hidden sibling (must be skipped)</div>
+    <p class="note">Select the button: ↑ 24px, ↓ 16px (the hidden div is skipped).</p>
+  </div>
+  <div class="row"><div id="r1"></div><div id="r2"></div><div id="r3"></div></div>
+  <div class="grid"><div></div><div></div><div></div><div></div><div></div><div></div></div>
+  <div class="important" style="padding-top: 4px !important">Inline !important padding-top 4px. Edit it, then Reset: it must return to 4px.</div>
+</body>
+</html>
