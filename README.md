@@ -88,18 +88,6 @@ Run each item on the test page in Chrome (`npm run dev`) and again in Firefox (`
 
 - [ ] 17. Typing `i` in an `<input>` that lives inside a page's own shadow DOM does not toggle inspect (use the "Shadow input (checklist item 17)" element on `test-pages/inspect.html`).
 - [ ] 18. On `test-pages/root-62.html` (`html { font-size: 62.5% }`), panel text and spacing still look correct (rem in the panel is not affected by the site root size), and rem values shown for page elements use the page's root size.
-- [ ] 19. On `measure.html`, select the button: redlines show ↑ 24 and ↓ 16 on the page, and the Layout section cards show `↑ h2.title 24px` and `↓ p.note 16px` (the hidden div is skipped). The → and ← cards say "none".
-- [ ] 20. With the button selected, hold Alt and hover `#r2`: A-to-B redlines replace the sibling redlines. Release Alt: the sibling redlines return.
-- [ ] 21. Press M (no Alt): the "Measuring" pill shows, and plain hover measures from the button. Press M again: the pill goes. Press M, then Esc: measuring ends, but inspect stays on. Esc again exits inspect, and Esc again closes the panel.
-- [ ] 22. Hover a parent of the selected element in measure mode: 4 nested redlines (inner edges to outer edges).
-- [ ] 23. Type 32 in "padding horizontal" and press Enter: the page updates live, both sides change, the field turns blue, and the header says "edited". Redlines and W × H update.
-- [ ] 24. In a field, ↑ adds 1px, Shift+↑ adds 10px, and typing `1.5rem` gives 24px. Typing `abc` reverts. Padding cannot go below 0, and margin can.
-- [ ] 25. Typing `i`, `m` or Esc in a panel field does not toggle inspect, start measuring or close the panel.
-- [ ] 26. Gap fields show for `.cta` (flex) and `.grid` (grid, 12 and 20), and not for `.note` (block).
-- [ ] 27. Copy CSS after step 23 copies `padding: 12px 32px;` (paste it to check). The preview above the buttons shows the same text.
-- [ ] 28. On the `.important` box, edit padding top, then press Reset: the inline `padding-top: 4px !important` is back (check in DevTools).
-- [ ] 29. Edit two elements, close the panel (Esc ×2 or ✕), and reopen it: the edits are still on the page. Reset all restores both. A page reload also removes edits.
-- [ ] 30. Repeat 19, 23 and 28 in Firefox.
 - [ ] 19. Theme persistence: switch theme, close the panel, reopen it (and reload the page): the chosen theme is kept. Check a light-theme user does not see a long dark flash.
 - [ ] 20. Drag: the panel moves with the pointer and stays inside the viewport on every edge. Resize the window smaller and drag again.
 - [ ] 21. Scroll the mouse wheel over the breadcrumb: the selection moves to the parent or child, and the page does not scroll at the same time. Check the first wheel notch is not swallowed.
@@ -113,6 +101,18 @@ Run each item on the test page in Chrome (`npm run dev`) and again in Firefox (`
 - [ ] 29. While inspecting, the panel's own buttons (theme, copy, picker, close) still work.
 - [ ] 30. Breadcrumb: clicking a crumb selects that ancestor. Every section of the details view renders for a normal element.
 - [ ] 31. Open a tab that was loaded before the extension was installed: it needs a reload (expected, see known limits).
+- [ ] 32. On `measure.html`, select the button: redlines show ↑ 24 and ↓ 16 on the page, and the Layout section cards show `↑ h2.title 24px` and `↓ p.note 16px` (the hidden div is skipped). The → and ← cards say "none".
+- [ ] 33. With the button selected, hold Alt and hover `#r2`: A-to-B redlines replace the sibling redlines. Release Alt: the sibling redlines return.
+- [ ] 34. Press M (no Alt): the "Measuring" pill shows, and plain hover measures from the button. Press M again: the pill goes. Press M, then Esc: measuring ends, but inspect stays on. Esc again exits inspect, and Esc again closes the panel.
+- [ ] 35. Hover a parent of the selected element in measure mode: 4 nested redlines (inner edges to outer edges).
+- [ ] 36. Type 32 in "padding horizontal" and press Enter: the page updates live, both sides change, the field turns blue, and the header says "edited". Redlines and W × H update.
+- [ ] 37. In a field, ↑ adds 1px, Shift+↑ adds 10px, and typing `1.5rem` gives 24px. Typing `abc` reverts. Padding cannot go below 0, and margin can.
+- [ ] 38. Typing `i`, `m` or Esc in a panel field does not toggle inspect, start measuring or close the panel.
+- [ ] 39. Gap fields show for `.cta` (flex) and `.grid` (grid, 12 and 20), and not for `.note` (block).
+- [ ] 40. Copy CSS after step 36 copies `padding: 12px 32px;` (paste it to check). The preview above the buttons shows the same text.
+- [ ] 41. On the `.important` box, edit padding top, then press Reset: the inline `padding-top: 4px !important` is back (check in DevTools).
+- [ ] 42. Edit two elements, close the panel (Esc ×2 or ✕), and reopen it: the edits are still on the page. Reset all restores both. A page reload also removes edits.
+- [ ] 43. Repeat 32, 36 and 41 in Firefox.
 
 ## Known limits
 
