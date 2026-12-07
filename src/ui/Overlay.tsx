@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react';
 import { getBoxModel, getBoxRects } from '../lib/box-model';
+import { measureBetween, siblingGaps } from '../lib/measure';
 import type { Edges, RectLike } from '../lib/types';
 import { formatNumber } from '../lib/units';
+import { Redlines } from './Redlines';
 
 const MARGIN_COLOR = 'rgba(246, 178, 107, 0.55)';
 const BORDER_COLOR = 'rgba(255, 229, 153, 0.65)';
@@ -76,21 +78,33 @@ function BoxOverlay({ element }: { element: Element }) {
 export interface OverlayProps {
   hovered: Element | null;
   selected: Element | null;
+  measureTo: Element | null;
 }
 
-export function Overlay({ hovered, selected }: OverlayProps) {
+const rectOf = (el: Element) => {
+  const r = el.getBoundingClientRect();
+  return { top: r.top, left: r.left, width: r.width, height: r.height };
+};
+
+export function Overlay({ hovered, selected, measureTo }: OverlayProps) {
   useViewportTick(hovered !== null || selected !== null);
   const target = selected ?? hovered;
-  const showHoverOutline =
-    selected !== null && hovered !== null && hovered !== selected && hovered.isConnected;
+  const measuring = selected !== null && selected.isConnected && measureTo !== null && measureTo.isConnected;
+  const segments =
+    selected !== null && measureTo !== null && measuring
+      ? measureBetween(rectOf(selected), rectOf(measureTo))
+      : selected && selected.isConnected
+        ? siblingGaps(selected).map((g) => g.segment)
+        : [];
+  const outlined = measuring ? measureTo : hovered;
+  const showOutline =
+    selected !== null && outlined !== null && outlined !== selected && outlined.isConnected;
   return (
     <>
       {target && <BoxOverlay element={target} />}
-      {showHoverOutline && (
-        <div
-          className="absolute border border-dashed border-sky-400"
-          style={place(hovered.getBoundingClientRect())}
-        />
+      <Redlines segments={segments} />
+      {showOutline && (
+        <div className="absolute border border-dashed border-sky-400" style={place(outlined.getBoundingClientRect())} />
       )}
     </>
   );

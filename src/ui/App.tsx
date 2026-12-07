@@ -71,7 +71,7 @@ export function App({ host, onClose }: AppProps) {
       style={{ visibility: mode === 'capturing' ? 'hidden' : undefined }}
     >
       <div className="pointer-events-none fixed inset-0 z-[2147483647]">
-        <Overlay hovered={hovered} selected={selected} />
+        <Overlay hovered={hovered} selected={selected} measureTo={null} />
         {mode === 'awaiting-click' && (
           <div
             aria-label="Click to sample a pixel"
