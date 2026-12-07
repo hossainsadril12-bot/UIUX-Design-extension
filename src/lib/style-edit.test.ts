@@ -44,6 +44,18 @@ describe('clampSpacing and allowsNegative', () => {
   });
 });
 
+describe('non-finite guards', () => {
+  it('parseLength rejects values that overflow to Infinity', () => {
+    expect(parseLength('9'.repeat(308) + 'rem', 16)).toBeNull();
+    expect(parseLength('9'.repeat(400), 16)).toBeNull();
+  });
+  it('clampSpacing caps to a finite range', () => {
+    expect(clampSpacing('padding-top', 1e307)).toBe(100000);
+    expect(clampSpacing('margin-top', -1e307)).toBe(-100000);
+    expect(clampSpacing('padding-top', -1e307)).toBe(0);
+  });
+});
+
 describe('nudge', () => {
   it('steps 1px, or 10px with shift', () => {
     expect(nudge(12, 1, false)).toBe(13);

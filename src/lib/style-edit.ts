@@ -31,15 +31,20 @@ export function parseLength(input: string, rootFontSize: number): number | null 
   if (!match) return null;
   const n = parseFloat(match[1] ?? '');
   if (!Number.isFinite(n)) return null;
-  return match[2]?.toLowerCase() === 'rem' ? n * rootFontSize : n;
+  const px = match[2]?.toLowerCase() === 'rem' ? n * rootFontSize : n;
+  return Number.isFinite(px) ? px : null;
 }
 
 export function allowsNegative(prop: SpacingProp): boolean {
   return prop.startsWith('margin-');
 }
 
+const MAX_SPACING = 100000;
+
 export function clampSpacing(prop: SpacingProp, px: number): number {
-  const value = allowsNegative(prop) ? px : Math.max(0, px);
+  const finite = Number.isFinite(px) ? px : 0;
+  const min = allowsNegative(prop) ? -MAX_SPACING : 0;
+  const value = Math.min(MAX_SPACING, Math.max(min, finite));
   return Math.round(value * 100) / 100;
 }
 

@@ -78,4 +78,13 @@ describe('SpacingField', () => {
     const { input } = setup({ edited: true });
     expect(input.getAttribute('data-edited')).toBe('true');
   });
+
+  it('never commits a non-finite number', () => {
+    const { onCommit, input } = setup();
+    fireEvent.change(input, { target: { value: '9'.repeat(400) } });
+    fireEvent.keyDown(input, { key: 'Enter' });
+    fireEvent.change(input, { target: { value: '9'.repeat(307) } });
+    fireEvent.keyDown(input, { key: 'Enter' });
+    for (const call of onCommit.mock.calls) expect(Number.isFinite(call[0])).toBe(true);
+  });
 });
