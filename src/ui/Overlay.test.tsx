@@ -47,4 +47,17 @@ describe('Overlay', () => {
     expect(screen.getByText('40')).toBeTruthy();
     expect(screen.queryByText('24')).toBeNull();
   });
+
+  it('recomputes sibling segments after the rect changes and editVersion bumps', () => {
+    document.body.innerHTML = '<div><h2 id="a"></h2><button id="me"></button></div>';
+    const me = document.getElementById('me')!;
+    place(document.getElementById('a')!, 0, 0, 200, 40);
+    place(me, 0, 64, 200, 40);
+    const { rerender } = render(<Overlay hovered={null} selected={me} measureTo={null} editVersion={0} />);
+    expect(screen.getByText('24')).toBeTruthy();
+    place(me, 0, 80, 200, 40);
+    rerender(<Overlay hovered={null} selected={me} measureTo={null} editVersion={1} />);
+    expect(screen.getByText('40')).toBeTruthy();
+    expect(screen.queryByText('24')).toBeNull();
+  });
 });

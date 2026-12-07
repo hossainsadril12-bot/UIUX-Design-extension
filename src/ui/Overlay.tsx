@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { getBoxModel, getBoxRects } from '../lib/box-model';
 import { measureBetween, siblingGaps } from '../lib/measure';
 import type { Edges, RectLike } from '../lib/types';
@@ -12,8 +12,8 @@ const CONTENT_COLOR = 'rgba(111, 168, 220, 0.55)';
 
 const place = (r: RectLike) => ({ top: r.top, left: r.left, width: r.width, height: r.height });
 
-function useViewportTick(enabled: boolean): void {
-  const [, setTick] = useState(0);
+function useViewportTick(enabled: boolean): number {
+  const [tick, setTick] = useState(0);
   useEffect(() => {
     if (!enabled) return;
     let frame = 0;
@@ -29,6 +29,7 @@ function useViewportTick(enabled: boolean): void {
       window.removeEventListener('resize', bump);
     };
   }, [enabled]);
+  return tick;
 }
 
 function Ring({ rect, edges, color }: { rect: RectLike; edges: Edges; color: string }) {
@@ -79,6 +80,8 @@ export interface OverlayProps {
   hovered: Element | null;
   selected: Element | null;
   measureTo: Element | null;
+  /** Bumps when page edits change, so sibling gaps recompute. */
+  editVersion?: number;
 }
 
 const rectOf = (el: Element) => {
@@ -86,16 +89,20 @@ const rectOf = (el: Element) => {
   return { top: r.top, left: r.left, width: r.width, height: r.height };
 };
 
-export function Overlay({ hovered, selected, measureTo }: OverlayProps) {
-  useViewportTick(hovered !== null || selected !== null);
+export function Overlay({ hovered, selected, measureTo, editVersion = 0 }: OverlayProps) {
+  const tick = useViewportTick(hovered !== null || selected !== null);
   const target = selected ?? hovered;
   const measuring = selected !== null && selected.isConnected && measureTo !== null && measureTo.isConnected;
+  const siblingSegments = useMemo(
+    () => (selected && selected.isConnected ? siblingGaps(selected).map((g) => g.segment) : []),
+    // tick and editVersion are deliberate recompute triggers
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [selected, tick, editVersion],
+  );
   const segments =
     selected !== null && measureTo !== null && measuring
       ? measureBetween(rectOf(selected), rectOf(measureTo))
-      : selected && selected.isConnected
-        ? siblingGaps(selected).map((g) => g.segment)
-        : [];
+      : siblingSegments;
   const outlined = measuring ? measureTo : hovered;
   const showOutline =
     selected !== null && outlined !== null && outlined !== selected && outlined.isConnected;
