@@ -31,7 +31,8 @@ function Label({ children }: { children: ReactNode }) {
 export function LayoutSection({ element, box, layout, rootFontSize, gaps, edits }: LayoutSectionProps) {
   const [eachSide, setEachSide] = useState(false);
   const { padding, margin, border } = box;
-  const fourPadding = eachSide || padding.left !== padding.right || padding.top !== padding.bottom;
+  const differ = padding.left !== padding.right || padding.top !== padding.bottom;
+  const fourPadding = eachSide || differ;
 
   const commit = (props: SpacingProp[]) => (px: number) => {
     for (const p of props) edits.apply(element, p, `${formatNumber(px)}px`);
@@ -78,9 +79,10 @@ export function LayoutSection({ element, box, layout, rootFontSize, gaps, edits 
             type="button"
             aria-label="Edit each side"
             aria-pressed={fourPadding}
-            title="Edit each side"
+            title={differ ? 'Sides differ' : 'Edit each side'}
+            disabled={differ}
             onClick={() => setEachSide((v) => !v)}
-            className="h-[30px] w-[30px] flex-none rounded-md border border-neutral-200 text-neutral-500 dark:border-neutral-700"
+            className="h-[30px] w-[30px] flex-none rounded-md border border-neutral-200 text-neutral-500 disabled:opacity-40 dark:border-neutral-700"
           >
             ⬚
           </button>

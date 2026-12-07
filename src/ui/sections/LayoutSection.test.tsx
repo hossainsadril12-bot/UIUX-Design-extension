@@ -67,6 +67,15 @@ describe('LayoutSection', () => {
     expect(screen.getByLabelText('Edit each side').getAttribute('aria-pressed')).toBe('true');
   });
 
+  it('disables the each-side toggle while sides differ', () => {
+    renderIt({ box: box({ top: 1, right: 2, bottom: 3, left: 4 }) });
+    const toggle = screen.getByLabelText('Edit each side') as HTMLButtonElement;
+    expect(toggle.disabled).toBe(true);
+    expect(toggle.title).toBe('Sides differ');
+    expect(toggle.getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByLabelText('padding top')).toBeTruthy();
+  });
+
   it('shows gap fields only for flex and grid', () => {
     const { unmount } = renderIt();
     expect(screen.getByLabelText('column gap')).toBeTruthy();
