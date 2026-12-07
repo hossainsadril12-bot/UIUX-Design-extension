@@ -1,4 +1,4 @@
-import { act, render, screen } from '@testing-library/react';
+import { act, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('../lib/theme', () => ({
@@ -238,5 +238,146 @@ describe('App measure mode', () => {
     const pageEl = document.getElementById('pageEl')!;
     act(() => edits.apply(pageEl, 'margin-top', '40px'));
     expect(screen.getByText('edited')).toBeTruthy();
+  });
+});
+
+const MEASURING = 'Measuring · M/Esc to exit';
+
+function setupTwo() {
+  const a = document.getElementById('pageEl')!;
+  const wrap = document.createElement('section');
+  const b = document.createElement('div');
+  b.id = 'pageB';
+  wrap.appendChild(b);
+  document.body.appendChild(wrap);
+  const rect = (l: number, t: number, w: number, h: number) =>
+    ({ left: l, top: t, width: w, height: h, right: l + w, bottom: t + h, x: l, y: t, toJSON: () => ({}) }) as DOMRect;
+  a.getBoundingClientRect = () => rect(0, 0, 100, 50);
+  b.getBoundingClientRect = () => rect(200, 120, 60, 40);
+  return { a, b };
+}
+
+const flushRaf = () => {
+  vi.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => {
+    cb(0);
+    return 1;
+  });
+};
+
+const hover = (el: Element) => {
+  document.elementFromPoint = vi.fn(() => el);
+  act(() => {
+    el.dispatchEvent(new MouseEvent('pointermove', { bubbles: true, clientX: 210, clientY: 130 }));
+  });
+};
+
+const altKey = (type: 'keydown' | 'keyup') =>
+  act(() => {
+    document.body.dispatchEvent(new KeyboardEvent(type, { key: 'Alt', altKey: type === 'keydown', bubbles: true, composed: true }));
+  });
+
+const redlines = () => screen.queryAllByTestId('redline').length;
+const dashedOutlines = () => document.querySelectorAll('div.border-dashed.border-sky-400').length;
+
+describe('App Alt/M measuring reaches the overlay', () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  const open = async () => {
+    flushRaf();
+    await act(async () => {
+      render(<App host={host} edits={createEditStore()} onClose={onClose} />);
+    });
+    const { a, b } = setupTwo();
+    selectPageEl();
+    hover(b);
+    return { a, b };
+  };
+
+  it('Alt-hover adds A-to-B redlines; Alt keyup removes them', async () => {
+    await open();
+    const base = redlines();
+    altKey('keydown');
+    expect(redlines()).toBeGreaterThan(base);
+    expect(dashedOutlines()).toBe(1);
+    altKey('keyup');
+    expect(redlines()).toBe(base);
+  });
+
+  it('window blur removes Alt measuring', async () => {
+    await open();
+    const base = redlines();
+    altKey('keydown');
+    expect(redlines()).toBeGreaterThan(base);
+    act(() => {
+      window.dispatchEvent(new Event('blur'));
+    });
+    expect(redlines()).toBe(base);
+  });
+
+  it('M mode (no Alt) with B hovered shows A-to-B redlines', async () => {
+    await open();
+    const base = redlines();
+    key(document.body, 'm');
+    expect(screen.getByText(MEASURING)).toBeTruthy();
+    expect(redlines()).toBeGreaterThan(base);
+  });
+
+  it('ignores an untrusted Alt', async () => {
+    await open();
+    const base = redlines();
+    vi.mocked(isTrusted).mockReturnValue(false);
+    altKey('keydown');
+    expect(redlines()).toBe(base);
+  });
+
+  it('turning inspect off ends measuring', async () => {
+    await open();
+    key(document.body, 'm');
+    expect(screen.getByText(MEASURING)).toBeTruthy();
+    key(document.body, 'i');
+    expect(screen.queryByText(MEASURING)).toBeNull();
+    expect(pressed()).toBe('false');
+  });
+});
+
+describe('App shadow key target and selection reset', () => {
+  it('keys typed in a panel field inside the shadow root do not toggle inspect or measure', async () => {
+    const shadow = host.attachShadow({ mode: 'open' });
+    const container = document.createElement('div');
+    shadow.appendChild(container);
+    await act(async () => {
+      render(<App host={host} edits={createEditStore()} onClose={onClose} />, { container });
+    });
+    selectPageEl();
+    const field = shadow.querySelector('input[aria-label="margin top"]') as HTMLInputElement;
+    field.focus();
+    expect(shadow.activeElement).toBe(field);
+    for (const k of ['i', 'm']) {
+      const event = new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true, composed: true });
+      // happy-dom does not bubble out of a shadow root, so dispatch at the host: that is what
+      // window listeners see after retargeting. The real source is the focused panel field.
+      Object.defineProperty(event, 'composedPath', { value: () => [host, document.body, document.documentElement, document, window] });
+      act(() => {
+        host.dispatchEvent(event);
+      });
+    }
+    expect(within(container).getByTitle('Inspect (I)').getAttribute('aria-pressed')).toBe('true');
+    expect(within(container).queryByText(MEASURING)).toBeNull();
+  });
+
+  it('Edit each side resets when another element is selected', async () => {
+    await act(async () => {
+      render(<App host={host} edits={createEditStore()} onClose={onClose} />, { container: host });
+    });
+    const { b } = setupTwo();
+    selectPageEl();
+    const toggle = () => screen.getByLabelText('Edit each side');
+    act(() => toggle().click());
+    expect(toggle().getAttribute('aria-pressed')).toBe('true');
+    document.elementFromPoint = vi.fn(() => b);
+    act(() => {
+      b.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1, clientX: 210, clientY: 130 }));
+    });
+    expect(toggle().getAttribute('aria-pressed')).toBe('false');
   });
 });
