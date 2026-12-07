@@ -119,4 +119,6 @@ Run each item on the test page in Chrome (`npm run dev`) and again in Firefox (`
 - Extensions cannot run on `chrome://` pages, browser settings pages or the Web Store.
 - Elements inside cross-origin iframes cannot be inspected.
 - CSS variable names come from readable (same-origin) stylesheets only. Specificity is not computed, so the last matching rule wins.
+- The panel's sibling cards and W × H refresh when you select or edit, not on window resize or page layout changes (the page redlines stay live).
+- Keys typed in a page's own closed shadow-root input can still trigger the I/M shortcuts.
 - Tabs that were open before the extension was installed need a reload.
