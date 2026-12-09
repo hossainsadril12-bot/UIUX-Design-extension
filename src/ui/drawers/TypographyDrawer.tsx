@@ -47,6 +47,8 @@ export function TypographyDrawer({ element, host, edits, editVersion, locked, fo
   const [scope, setScope] = useState<Scope>('this');
   const [message, setMessage] = useState<string | null>(null);
   const [localFamilies, setLocalFamilies] = useState<string[] | null>(null);
+  const pickToken = useRef(0);
+  const unmounted = useRef(false);
   const beforePreview = useRef<string | null | undefined>(undefined);
   const same = useScopeTargets(element, 'text', 'same', host);
   const targets = scope === 'this' ? [element] : same;
@@ -71,6 +73,12 @@ export function TypographyDrawer({ element, host, edits, editVersion, locked, fo
   const realWeights = google ? google.weights : pageFontWeights(doc, family);
 
   useEffect(() => setMessage(null), [element]);
+  useEffect(() => {
+    unmounted.current = false;
+    return () => {
+      unmounted.current = true;
+    };
+  }, []);
 
   const write = (property: TypeProp, value: string | null) => {
     if (value !== null && !locked) edits.applyTo(targets, property, value);
@@ -98,6 +106,7 @@ export function TypographyDrawer({ element, host, edits, editVersion, locked, fo
 
   const onPick = async (option: FontOption) => {
     beforePreview.current = undefined;
+    const token = ++pickToken.current;
     const name = cleanFamilyName(option.family);
     write('font-family', valueFor(option));
     setMessage(null);
@@ -108,6 +117,7 @@ export function TypographyDrawer({ element, host, edits, editVersion, locked, fo
         : option.source === 'local'
           ? localFontStatus(name, createFontAvailability(doc))
           : 'ok';
+    if (unmounted.current || token !== pickToken.current) return;
     if (status !== 'ok') setMessage(MESSAGE[status]);
   };
 

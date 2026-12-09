@@ -52,18 +52,30 @@ export function ColorDrawer({ element, role, host, edits, editVersion, locked, o
     .map((p) => parseCssColor(style.getPropertyValue(p) || 'transparent'))
     .filter((c): c is RGBA => c !== null && c.a > 0);
 
-  useEffect(() => () => cancelAnimationFrame(frame.current), []);
+  // Latest values for the frame callback and the unmount flush.
+  const lockedRef = useRef(locked);
+  lockedRef.current = locked;
+  const flush = useRef<() => void>(() => {});
+  flush.current = () => {
+    const next = pending.current;
+    pending.current = null;
+    if (!next || lockedRef.current) return;
+    for (const p of properties) edits.applyTo(targets, p, colorValue(next));
+  };
+
+  useEffect(
+    () => () => {
+      cancelAnimationFrame(frame.current);
+      flush.current(); // do not drop the last change when Done is clicked within a frame
+    },
+    [],
+  );
 
   const onChange = (c: RGBA) => {
     if (locked) return;
     pending.current = c;
     cancelAnimationFrame(frame.current);
-    frame.current = requestAnimationFrame(() => {
-      const next = pending.current;
-      pending.current = null;
-      if (!next) return;
-      for (const p of properties) edits.applyTo(targets, p, colorValue(next));
-    });
+    frame.current = requestAnimationFrame(() => flush.current());
   };
 
   return (

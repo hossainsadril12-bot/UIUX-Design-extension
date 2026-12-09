@@ -8,6 +8,7 @@ vi.mock('../../lib/font-status', async (orig) => ({
   hasLocalFontAccess: () => false,
 }));
 
+import { googleFontStatus } from '../../lib/font-status';
 import { createEditStore, type EditStore } from '../../lib/style-edit';
 import { TypographyDrawer } from './TypographyDrawer';
 
@@ -79,6 +80,7 @@ describe('TypographyDrawer', () => {
       fireEvent.click(screen.getByRole('button', { name: /^Lora/ }));
     });
     expect(a.style.getPropertyValue('font-family')).toBe('Lora, serif');
+    expect(edits.changes(a)['font-family']).toBe('"Lora", serif');
     expect(await screen.findByText('Font blocked by site. Showing fallback.')).toBeTruthy();
   });
 
@@ -105,5 +107,72 @@ describe('TypographyDrawer', () => {
     renderIt(true);
     expect((screen.getByLabelText('Size') as HTMLInputElement).disabled).toBe(true);
     expect((screen.getByLabelText('Weight') as HTMLSelectElement).disabled).toBe(true);
+  });
+});
+
+describe('TypographyDrawer locked (Before shown)', () => {
+  const drawer = (locked: boolean) => (
+    <TypographyDrawer element={a} host={null} edits={edits} editVersion={edits.version()} locked={locked} focus="font-size" onClose={onClose} />
+  );
+
+  it('writes nothing when change and commit events are fired on disabled controls', () => {
+    renderIt(true);
+    const size = screen.getByLabelText('Size');
+    fireEvent.change(size, { target: { value: '32' } });
+    fireEvent.keyDown(size, { key: 'Enter' });
+    fireEvent.keyDown(size, { key: 'ArrowUp' });
+    fireEvent.change(screen.getByLabelText('Weight'), { target: { value: '300' } });
+    const line = screen.getByLabelText('Line');
+    fireEvent.change(line, { target: { value: '2' } });
+    fireEvent.keyDown(line, { key: 'Enter' });
+    const letter = screen.getByLabelText('Letter');
+    fireEvent.change(letter, { target: { value: '2px' } });
+    fireEvent.keyDown(letter, { key: 'Enter' });
+    expect(edits.isEdited(a)).toBe(false);
+    expect(edits.editedCount()).toBe(0);
+  });
+
+  it('refuses a font hover and pick that land after the lock', () => {
+    const { rerender } = render(drawer(false));
+    fireEvent.click(screen.getByLabelText('Font family'));
+    fireEvent.change(screen.getByLabelText('Search fonts'), { target: { value: 'Lora' } });
+    const lora = screen.getByRole('button', { name: /^Lora/ });
+    rerender(drawer(true));
+    fireEvent.mouseEnter(lora);
+    fireEvent.click(lora);
+    expect(edits.isEdited(a)).toBe(false);
+    expect(edits.editedCount()).toBe(0);
+  });
+
+  it('refuses a weight change that lands after the lock', () => {
+    const { rerender } = render(drawer(false));
+    const weight = screen.getByLabelText('Weight');
+    rerender(drawer(true));
+    fireEvent.change(weight, { target: { value: '300' } });
+    expect(edits.editedCount()).toBe(0);
+  });
+});
+
+describe('TypographyDrawer stale pick status', () => {
+  it('ignores the status of a superseded pick', async () => {
+    const resolvers: Array<(s: 'ok' | 'blocked') => void> = [];
+    vi.mocked(googleFontStatus).mockImplementation(
+      () => new Promise((res) => resolvers.push(res as (s: 'ok' | 'blocked') => void)),
+    );
+    renderIt();
+    const pick = (q: string, re: RegExp) => {
+      fireEvent.click(screen.getByLabelText('Font family'));
+      fireEvent.change(screen.getByLabelText('Search fonts'), { target: { value: q } });
+      fireEvent.click(screen.getAllByRole('button', { name: re })[0]!);
+    };
+    pick('Lora', /^Lora/);
+    pick('Roboto', /^Roboto/);
+    expect(resolvers).toHaveLength(2);
+    await act(async () => {
+      resolvers[1]!('ok');
+      resolvers[0]!('blocked');
+    });
+    expect(screen.queryByText('Font blocked by site. Showing fallback.')).toBeNull();
+    vi.mocked(googleFontStatus).mockImplementation(() => Promise.resolve('blocked'));
   });
 });

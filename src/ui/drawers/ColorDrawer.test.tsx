@@ -1,8 +1,20 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('../../lib/trust', () => ({ isTrusted: vi.fn(() => true) }));
 vi.mock('../../lib/pixel-pick', () => ({ hasEyeDropper: () => false, pickWithEyeDropper: () => Promise.resolve(null) }));
+
+import type { RGBA } from '../../lib/types';
+const captured: { onChange: ((c: RGBA) => void) | null } = { onChange: null };
+vi.mock('../ColorPicker', async (orig) => {
+  const real = await orig<typeof import('../ColorPicker')>();
+  return {
+    ColorPicker: (props: Parameters<typeof real.ColorPicker>[0]) => {
+      captured.onChange = props.onChange;
+      return real.ColorPicker(props);
+    },
+  };
+});
 
 import { createEditStore, type EditStore } from '../../lib/style-edit';
 import { ColorDrawer } from './ColorDrawer';
@@ -27,8 +39,11 @@ afterEach(() => {
   document.body.innerHTML = '';
 });
 
-const renderIt = (role: 'text' | 'background' | 'border') =>
-  render(<ColorDrawer element={a} role={role} host={null} edits={edits} editVersion={0} locked={false} onClose={() => {}} />);
+const drawer = (role: 'text' | 'background' | 'border', locked: boolean) => (
+  <ColorDrawer element={a} role={role} host={null} edits={edits} editVersion={0} locked={locked} onClose={() => {}} />
+);
+const renderIt = (role: 'text' | 'background' | 'border') => render(drawer(role, false));
+const RED: RGBA = { r: 255, g: 0, b: 0, a: 1 };
 
 const type = (value: string) => {
   const field = screen.getByLabelText('Color value');
@@ -63,5 +78,48 @@ describe('ColorDrawer', () => {
     renderIt('text');
     type('red; background: url(x)');
     expect(edits.isEdited(a)).toBe(false);
+  });
+});
+
+describe('ColorDrawer locked (Before shown)', () => {
+  it('writes nothing when the text field is driven while disabled', () => {
+    render(drawer('text', true));
+    type('#e11d48');
+    expect(edits.isEdited(a)).toBe(false);
+    expect(edits.editedCount()).toBe(0);
+  });
+
+  it('writes nothing when a change reaches the drawer while locked', () => {
+    render(drawer('text', true));
+    act(() => captured.onChange!(RED));
+    expect(edits.editedCount()).toBe(0);
+  });
+
+  it('drops a frame scheduled just before the lock', () => {
+    const frames: FrameRequestCallback[] = [];
+    vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => frames.push(cb));
+    const { rerender } = render(drawer('text', false));
+    act(() => captured.onChange!(RED));
+    rerender(drawer('text', true));
+    frames.forEach((f) => f(0));
+    expect(edits.editedCount()).toBe(0);
+  });
+
+  it('flushes the pending color when unmounted before the frame runs', () => {
+    vi.stubGlobal('requestAnimationFrame', () => 1);
+    const { unmount } = render(drawer('text', false));
+    act(() => captured.onChange!(RED));
+    expect(edits.editedCount()).toBe(0);
+    unmount();
+    expect(edits.changes(a)).toEqual({ color: '#ff0000' });
+  });
+
+  it('does not flush a pending color on unmount while locked', () => {
+    vi.stubGlobal('requestAnimationFrame', () => 1);
+    const { rerender, unmount } = render(drawer('text', false));
+    act(() => captured.onChange!(RED));
+    rerender(drawer('text', true));
+    unmount();
+    expect(edits.editedCount()).toBe(0);
   });
 });
