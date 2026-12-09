@@ -1,6 +1,6 @@
 import { toHex } from './color';
 import { parseLength } from './style-edit';
-import { isGenericFamily } from './typography';
+import { isGenericFamily, normalizeFamily } from './typography';
 import type { RGBA } from './types';
 
 const BARE_NUMBER = /^\s*(-?(?:\d+\.?\d*|\.\d+))\s*$/;
@@ -53,13 +53,13 @@ export function cleanFamilyName(input: string): string | null {
 
 export function genericOf(families: readonly string[]): string {
   const generic = [...families].reverse().find(isGenericFamily);
-  return generic ? generic.trim().toLowerCase() : 'sans-serif';
+  return generic ? normalizeFamily(generic) : 'sans-serif';
 }
 
 export function fontFamilyValue(name: string, generic: string): string | null {
   const clean = cleanFamilyName(name);
   if (!clean) return null;
-  const fallback = isGenericFamily(generic) ? generic.trim().toLowerCase() : 'sans-serif';
+  const fallback = isGenericFamily(generic) ? normalizeFamily(generic) : 'sans-serif';
   return `"${clean}", ${fallback}`;
 }
 

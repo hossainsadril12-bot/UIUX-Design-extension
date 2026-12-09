@@ -73,10 +73,17 @@ describe('family names', () => {
     expect(fontFamilyValue('Inter', 'Arial')).toBe('"Inter", sans-serif');
     expect(fontFamilyValue('x"y', 'serif')).toBeNull();
   });
+  it('writes an unquoted generic even when the input is quoted', () => {
+    expect(fontFamilyValue('Inter', '"serif')).toBe('"Inter", serif');
+    expect(fontFamilyValue('Inter', "'serif'")).toBe('"Inter", serif');
+  });
   it('finds the generic of a declared list', () => {
     expect(genericOf(['Inter', 'Georgia', 'serif'])).toBe('serif');
     expect(genericOf(['Inter', 'MONOSPACE'])).toBe('monospace');
     expect(genericOf([])).toBe('sans-serif');
+  });
+  it('returns an unquoted generic from a declared list', () => {
+    expect(genericOf(['Inter', '"serif"'])).toBe('serif');
   });
 });
 
