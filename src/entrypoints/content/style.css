@@ -1,3 +1,8 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+.pl-range { -webkit-appearance: none; appearance: none; background-color: transparent; cursor: pointer; }
+.pl-range::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 14px; height: 14px; border-radius: 9999px; background: #fff; border: 2px solid #fff; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.35), 0 1px 2px rgba(0, 0, 0, 0.3); }
+.pl-range::-moz-range-thumb { width: 10px; height: 10px; border-radius: 9999px; background: #fff; border: 2px solid #fff; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.35), 0 1px 2px rgba(0, 0, 0, 0.3); }
+.pl-range::-moz-range-track { background: transparent; }
+.pl-range:disabled { cursor: default; opacity: 0.5; }

@@ -161,3 +161,11 @@ describe('ColorPicker review fixes', () => {
     expect(screen.getByText('On this element')).toBeTruthy();
   });
 });
+
+describe('range inputs', () => {
+  it('gives hue and alpha the shared pl-range class', () => {
+    render(<ColorPicker value={RED} swatches={[]} disabled={false} onChange={onChange} />);
+    expect(screen.getByLabelText('Hue').classList.contains('pl-range')).toBe(true);
+    expect(screen.getByLabelText('Alpha').classList.contains('pl-range')).toBe(true);
+  });
+});

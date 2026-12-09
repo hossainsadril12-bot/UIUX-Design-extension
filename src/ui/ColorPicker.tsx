@@ -119,7 +119,7 @@ export function ColorPicker({ value, swatches, disabled, onChange, onEyedropper 
         value={Math.round(hsv.h)}
         disabled={disabled}
         onChange={(e) => emit({ ...hsv, h: Number(e.target.value) })}
-        className="h-2.5 w-full appearance-none rounded-full"
+        className="pl-range h-2.5 w-full appearance-none rounded-full"
         style={{ background: 'linear-gradient(to right, #f00, #ff0, #0f0, #0ff, #00f, #f0f, #f00)' }}
       />
       <input
@@ -130,7 +130,7 @@ export function ColorPicker({ value, swatches, disabled, onChange, onEyedropper 
         value={Math.round(hsv.a * 100)}
         disabled={disabled}
         onChange={(e) => emit({ ...hsv, a: Number(e.target.value) / 100 })}
-        className="h-2.5 w-full appearance-none rounded-full"
+        className="pl-range h-2.5 w-full appearance-none rounded-full"
         style={{
           background: `linear-gradient(to right, transparent, ${toHex({ ...current, a: 1 })}), conic-gradient(#ccc 25%, #fff 0 50%, #ccc 0 75%, #fff 0) 0 0 / 8px 8px`,
         }}
