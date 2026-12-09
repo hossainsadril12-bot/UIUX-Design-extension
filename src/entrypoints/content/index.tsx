@@ -7,6 +7,7 @@ import {
   type ShadowRootContentScriptUi,
 } from '#imports';
 import { isToggleMessage } from '@/lib/messages';
+import { familiesInEdits, syncFontLinks } from '@/lib/google-fonts';
 import { createEditStore } from '@/lib/style-edit';
 import { App } from '@/ui/App';
 
@@ -15,6 +16,7 @@ export default defineContentScript({
   cssInjectionMode: 'ui',
   main(ctx) {
     const edits = createEditStore();
+    edits.subscribe(() => syncFontLinks(document, familiesInEdits(edits.list())));
     let ui: ShadowRootContentScriptUi<ReactDOM.Root> | null = null;
     let opening = false;
 

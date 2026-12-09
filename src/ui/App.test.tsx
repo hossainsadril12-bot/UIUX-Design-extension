@@ -1,4 +1,4 @@
-import { act, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('../lib/theme', () => ({
@@ -432,5 +432,68 @@ describe('B peek', () => {
     key(document.body, 'b');
     unmount();
     expect(edits.isSuspended()).toBe(false);
+  });
+});
+
+describe('edit drawer and Before/After', () => {
+  const renderSelected = async (edits = createEditStore()) => {
+    const el = document.getElementById('pageEl')!;
+    el.textContent = 'Hello';
+    document.elementFromPoint = vi.fn(() => el);
+    await act(async () => {
+      render(<App host={host} edits={edits} onClose={onClose} />, { container: host });
+    });
+    act(() => {
+      el.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1, clientX: 5, clientY: 5 }));
+    });
+    return { el, edits };
+  };
+
+  it('opens the typography drawer from a pencil and Esc closes it first', async () => {
+    await renderSelected();
+    fireEvent.click(screen.getByLabelText('Edit size'));
+    expect(screen.getByText('Edit typography')).toBeTruthy();
+    key(document.body, 'Escape');
+    expect(screen.queryByText('Edit typography')).toBeNull();
+    expect(pressed()).toBe('true');
+  });
+
+  it('opens the text color drawer and edits the page', async () => {
+    // happy-dom reports no computed color, so give the element one for the Text row to appear.
+    document.getElementById('pageEl')!.style.color = 'rgb(10, 20, 30)';
+    const { el } = await renderSelected();
+    fireEvent.click(screen.getByLabelText('Edit text color'));
+    const field = screen.getByLabelText('Color value');
+    fireEvent.change(field, { target: { value: '#ff0000' } });
+    fireEvent.keyDown(field, { key: 'Enter' });
+    await act(async () => {
+      await new Promise((r) => requestAnimationFrame(() => r(null)));
+    });
+    expect(el.style.getPropertyValue('color')).toBe('#ff0000'); // happy-dom does not normalise colors
+  });
+
+  it('Before toggle suspends edits and locks pencils', async () => {
+    const edits = createEditStore();
+    const { el } = await renderSelected(edits);
+    edits.apply(el, 'color', '#ff0000');
+    fireEvent.click(screen.getByRole('button', { name: 'Before' }));
+    expect(edits.isSuspended()).toBe(true);
+    expect((screen.getByLabelText('Edit size') as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: 'After' }));
+    expect(edits.isSuspended()).toBe(false);
+  });
+
+  it('closes the drawer when the selection changes', async () => {
+    const { el } = await renderSelected();
+    fireEvent.click(screen.getByLabelText('Edit size'));
+    const other = document.createElement('p');
+    other.textContent = 'Other';
+    document.body.appendChild(other);
+    document.elementFromPoint = vi.fn(() => other);
+    act(() => {
+      other.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1, clientX: 9, clientY: 9 }));
+    });
+    expect(screen.queryByText('Edit typography')).toBeNull();
+    expect(el).toBeTruthy();
   });
 });

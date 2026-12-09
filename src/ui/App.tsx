@@ -4,12 +4,17 @@ import { exitStep, isEditableTarget, isPeekKey, keyTarget, mapKey } from '../lib
 import type { EditStore } from '../lib/style-edit';
 import { isTrusted } from '../lib/trust';
 import { themeItem, type Theme } from '../lib/theme';
-import { Details } from './Details';
+import { Details, elementId } from './Details';
+import { ColorDrawer, type EditableColorRole } from './drawers/ColorDrawer';
+import { TypographyDrawer, type TypeProp } from './drawers/TypographyDrawer';
 import { Overlay } from './Overlay';
 import { Panel } from './Panel';
+import { PanelFooter } from './PanelFooter';
 import { PickerSection } from './sections/PickerSection';
 import { useInspector } from './useInspector';
 import { usePixelPicker } from './usePixelPicker';
+
+export type DrawerTarget = { kind: 'typography'; focus: TypeProp } | { kind: 'color'; role: EditableColorRole };
 
 export interface AppProps {
   host: HTMLElement;
@@ -26,6 +31,9 @@ export function App({ host, edits, onClose }: AppProps) {
   const [measuring, setMeasuring] = useState(false);
   const [altHeld, setAltHeld] = useState(false);
   const [peek, setPeek] = useState(false);
+  const [beforeToggle, setBeforeToggle] = useState(false);
+  const [drawer, setDrawer] = useState<DrawerTarget | null>(null);
+  const before = beforeToggle || peek;
   const rootRef = useRef<HTMLDivElement>(null);
   const editVersion = useSyncExternalStore(edits.subscribe, edits.version);
 
@@ -57,8 +65,12 @@ export function App({ host, edits, onClose }: AppProps) {
   }, []);
 
   useEffect(() => {
-    edits.setSuspended(peek);
-  }, [edits, peek]);
+    edits.setSuspended(before);
+  }, [edits, before]);
+
+  useEffect(() => {
+    setDrawer(null);
+  }, [selected, inspecting]);
 
   useEffect(() => () => edits.setSuspended(false), [edits]);
 
@@ -91,11 +103,12 @@ export function App({ host, edits, onClose }: AppProps) {
         const step = exitStep({
           picking: mode === 'awaiting-click',
           busy: mode === 'capturing',
-          drawerOpen: false,
+          drawerOpen: drawer !== null,
           measuring,
           inspecting,
         });
         if (step === 'cancel-pick') cancel();
+        else if (step === 'close-drawer') setDrawer(null);
         else if (step === 'exit-measure') setMeasuring(false);
         else if (step === 'exit-inspect') setInspecting(false);
         else if (step === 'close') onClose();
@@ -114,13 +127,40 @@ export function App({ host, edits, onClose }: AppProps) {
     };
     window.addEventListener('keydown', onKey, true);
     return () => window.removeEventListener('keydown', onKey, true);
-  }, [inspecting, measuring, host, selected, onClose, setSelected, mode, cancel]);
+  }, [inspecting, measuring, host, selected, onClose, setSelected, mode, cancel, drawer]);
 
   const toggleTheme = () => {
     const next: Theme = theme === 'dark' ? 'light' : 'dark';
     setTheme(next);
     void themeItem.setValue(next);
   };
+
+  const drawerNode =
+    selected && drawer ? (
+      drawer.kind === 'typography' ? (
+        <TypographyDrawer
+          key={`t:${drawer.focus}:${elementId(selected)}`}
+          element={selected}
+          host={host}
+          edits={edits}
+          editVersion={editVersion}
+          locked={before}
+          focus={drawer.focus}
+          onClose={() => setDrawer(null)}
+        />
+      ) : (
+        <ColorDrawer
+          key={`c:${drawer.role}:${elementId(selected)}`}
+          element={selected}
+          role={drawer.role}
+          host={host}
+          edits={edits}
+          editVersion={editVersion}
+          locked={before}
+          onClose={() => setDrawer(null)}
+        />
+      )
+    ) : null;
 
   return (
     <div
@@ -144,8 +184,12 @@ export function App({ host, edits, onClose }: AppProps) {
           onToggleTheme={toggleTheme}
           inspecting={inspecting}
           measuring={measuring}
+          before={before}
           onToggleInspect={() => setInspecting((v) => !v)}
+          onToggleBefore={() => setBeforeToggle((v) => !v)}
           onClose={onClose}
+          footer={<PanelFooter edits={edits} selected={selected} locked={before} />}
+          drawer={drawerNode}
         >
           <PickerSection picked={picked} mode={mode} onPick={() => void start()} />
           <Details
@@ -154,6 +198,9 @@ export function App({ host, edits, onClose }: AppProps) {
             onSelect={setSelected}
             edits={edits}
             editVersion={editVersion}
+            locked={before}
+            onEditTypography={(focus) => setDrawer({ kind: 'typography', focus })}
+            onEditColor={(role) => setDrawer({ kind: 'color', role })}
           />
         </Panel>
       </div>
