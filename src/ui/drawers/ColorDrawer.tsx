@@ -1,0 +1,89 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { parseCssColor } from '../../lib/color';
+import { colorValue } from '../../lib/edit-values';
+import { hasEyeDropper, pickWithEyeDropper } from '../../lib/pixel-pick';
+import type { EditStore } from '../../lib/style-edit';
+import type { RGBA } from '../../lib/types';
+import { ColorPicker } from '../ColorPicker';
+import { Drawer, useScopeTargets, type Scope } from './Drawer';
+
+export type EditableColorRole = 'text' | 'background' | 'border';
+
+export interface ColorDrawerProps {
+  element: Element;
+  role: EditableColorRole;
+  host: Element | null;
+  edits: EditStore;
+  editVersion: number;
+  locked: boolean;
+  onClose: () => void;
+}
+
+const TITLE: Record<EditableColorRole, string> = {
+  text: 'Edit text color',
+  background: 'Edit background color',
+  border: 'Edit border color',
+};
+const SIDES = ['top', 'right', 'bottom', 'left'] as const;
+const BLACK: RGBA = { r: 0, g: 0, b: 0, a: 1 };
+
+function propertiesFor(role: EditableColorRole, style: CSSStyleDeclaration): string[] {
+  if (role === 'text') return ['color'];
+  if (role === 'background') return ['background-color'];
+  const withWidth = SIDES.filter((s) => (parseFloat(style.getPropertyValue(`border-${s}-width`)) || 0) > 0);
+  return (withWidth.length > 0 ? withWidth : SIDES).map((s) => `border-${s}-color`);
+}
+
+export function ColorDrawer({ element, role, host, edits, editVersion, locked, onClose }: ColorDrawerProps) {
+  const [scope, setScope] = useState<Scope>('this');
+  const same = useScopeTargets(element, role === 'text' ? 'text' : 'box', 'same', host);
+  const targets = scope === 'this' ? [element] : same;
+  const pending = useRef<RGBA | null>(null);
+  const frame = useRef(0);
+
+  const style = useMemo(
+    () => (element.ownerDocument.defaultView ?? window).getComputedStyle(element),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [element, editVersion],
+  );
+  const properties = propertiesFor(role, style);
+  const value = parseCssColor(style.getPropertyValue(properties[0] ?? 'color') || 'transparent') ?? BLACK;
+  const swatches = ['color', 'background-color', 'border-top-color']
+    .map((p) => parseCssColor(style.getPropertyValue(p) || 'transparent'))
+    .filter((c): c is RGBA => c !== null && c.a > 0);
+
+  useEffect(() => () => cancelAnimationFrame(frame.current), []);
+
+  const onChange = (c: RGBA) => {
+    if (locked) return;
+    pending.current = c;
+    cancelAnimationFrame(frame.current);
+    frame.current = requestAnimationFrame(() => {
+      const next = pending.current;
+      pending.current = null;
+      if (!next) return;
+      for (const p of properties) edits.applyTo(targets, p, colorValue(next));
+    });
+  };
+
+  return (
+    <Drawer
+      title={TITLE[role]}
+      scope={scope}
+      matchCount={same.length}
+      locked={locked}
+      resetDisabled={!properties.some((p) => edits.isEdited(element, p))}
+      onScope={setScope}
+      onReset={() => edits.resetProps(element, properties)}
+      onClose={onClose}
+    >
+      <ColorPicker
+        value={value}
+        swatches={swatches}
+        disabled={locked}
+        onChange={onChange}
+        onEyedropper={hasEyeDropper() ? pickWithEyeDropper : undefined}
+      />
+    </Drawer>
+  );
+}
