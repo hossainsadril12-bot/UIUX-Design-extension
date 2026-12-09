@@ -56,6 +56,21 @@ npm run compile
 Manual test page: `npx --yes serve test-pages -l 4321`, then open `http://localhost:4321/inspect`. The page loads Inter from Google Fonts, so it needs internet access. The extension itself makes no network requests.
 Phase 2 page: open `http://localhost:4321/measure` with the same server.
 
+## Live edit (Phase 4a)
+
+Select an element, then click ✎ on a Typography row (font, size, weight, line height, letter spacing) or a Colors row (text, background, border). An edit drawer opens beside the panel.
+
+- The page updates live. Type a value, press ↑/↓ (±1, Shift ±10; letter spacing ±0.1), or drag a field's label to scrub.
+- Line height: a number below 5 is unitless (`1.5`); 5 or more, `px` or `rem` is px; `normal` works too. Letter spacing takes px or em.
+- Font: search fonts on this page, 300 popular Google Fonts, or type a local font name. In Chrome, "Show local fonts" lists installed fonts (Chrome asks once per site). Hovering a font previews it.
+- Weight: ● marks weights the font really has; other weights are faked by the browser.
+- Apply to: "This element" or "Same style". Same style means the same font, size, weight, line height and letter spacing for typography and text color, and the same tag and classes for background and border. A same-style edit is one edit: resetting it on any element resets all of them.
+- Before / After in the panel header compares the original page; hold `B` to peek. Editing is locked in Before.
+- Edits · N lists every edit with its own reset. Reset all and Copy CSS sit in the panel footer. Esc closes the drawer.
+- Edits are temporary: a reload removes them.
+
+The manual QA page for this phase is `test-pages/live-edit.html`.
+
 ## Manual QA checklist
 
 Run each item on the test page in Chrome (`npm run dev`) and again in Firefox (`npm run dev:firefox`). In Firefox, grant all-sites access first. Record pass or fail per browser.
@@ -122,3 +137,7 @@ Run each item on the test page in Chrome (`npm run dev`) and again in Firefox (`
 - The panel's sibling cards and W × H refresh when you select or edit, not on window resize or page layout changes (the page redlines stay live).
 - Keys typed in a page's own closed shadow-root input can still trigger the I/M shortcuts.
 - Tabs that were open before the extension was installed need a reload.
+- A site with a strict Content Security Policy can block Google fonts; the drawer then says "Font blocked by site".
+- Chrome asks for local font permission once per site, not once for the extension.
+- Same-style edits do not reach elements the site adds later (for example with infinite scroll).
+- The drawer's eyedropper needs the EyeDropper API (Chrome). In Firefox, use the Pixel picker section and paste the value.

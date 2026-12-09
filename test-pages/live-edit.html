@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Pixel Lens live edit test page</title>
+    <style>
+      body { margin: 0; font-family: Georgia, serif; color: #1f2937; background: #f9fafb; }
+      main { max-width: 720px; margin: 40px auto; padding: 24px; background: #fff; }
+      h2 { font-family: Arial, sans-serif; font-size: 28px; font-weight: 700; line-height: 36px; letter-spacing: -0.5px; }
+      .btn { padding: 10px 16px; border: 2px solid #1d4ed8; border-radius: 8px; background-color: #3b82f6; color: #ffffff; font-size: 15px; }
+      .btn.ghost { background-color: transparent; color: #1d4ed8; }
+      .note { color: #6b7280; font-size: 14px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h2>Heading one</h2>
+      <p>Body text in Georgia. Change its size, weight, line-height and letter-spacing.</p>
+      <h2>Heading two (same style as heading one)</h2>
+      <p>Second paragraph with the same text style as the first.</p>
+      <p class="note">A note with a different text style.</p>
+      <div style="display: flex; gap: 8px">
+        <button class="btn">Primary</button>
+        <button class="btn">Primary twin</button>
+        <button class="btn ghost">Ghost</button>
+      </div>
+      <h2 style="font-size: 28px !important">Heading with inline !important size</h2>
+    </main>
+  </body>
+</html>
