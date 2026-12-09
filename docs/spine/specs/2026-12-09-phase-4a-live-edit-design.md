@@ -84,7 +84,7 @@ Let the user change the fonts, the font style and the colors of elements on any 
 - The `B` key follows the same rules as I and M: it is not captured in editable targets, and only trusted events count.
 - Copy CSS uses the Phase 2 format and lists each changed property once.
 - The bundled Google font list is a static JSON file in the repo (family names and their available weights).
-- Config rule (updated): extension code makes no network requests. The only exception is that a user-picked Google font adds a stylesheet `<link>` to the page.
+- Config rule (updated): extension code makes no network requests. The only exception is that a Google font picked or hovered in the font picker (a row from the bundled Google list only, never a page or local font) adds a stylesheet `<link>` to the page. (Owner decision 2026-12-09, after final review.)
 
 ## Approaches considered
 

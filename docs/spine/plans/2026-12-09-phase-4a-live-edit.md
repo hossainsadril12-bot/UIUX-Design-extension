@@ -34,7 +34,7 @@ Copied from `SPEC.md`, the earlier plans and the Phase 4a spec. Every task must 
 - **No secrets in code.** API keys, tokens, passwords, signing secrets and connection strings live only in git-ignored env files and the host's secret store. Never in source, tests, docs, fixtures, client bundles or commit history.
 - **No claim without proof.** A security fix is reported as fixed only when a test demonstrates it.
 - Project rules for this extension (stricter, allowed by the standard):
-  - Page data never leaves the device. Extension code makes **no network requests**. The only exception: a user-picked Google font adds one stylesheet `<link>` to `https://fonts.googleapis.com/css2` in the page, and the page loads it.
+  - Page data never leaves the device. Extension code makes **no network requests**. The only exception: a Google font picked or hovered in the font picker (a row from the bundled Google list only, never a page or local font) adds one stylesheet `<link>` to `https://fonts.googleapis.com/css2` in the page, and the page loads it.
   - No remote code, no `eval`, no `new Function`, no `dangerouslySetInnerHTML`. Page strings (font names, class names) are rendered only as React text.
   - Permissions stay exactly `storage`, `activeTab` and host permission `<all_urls>`. The Local Font Access API needs no manifest permission and runs only after a click.
 - Task 1 must prove with tests that quotes, semicolons and other injection text are rejected by `cleanFamilyName` and the parsers (mutation proof: loosen the regex and a test fails).
