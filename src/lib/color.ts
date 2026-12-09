@@ -191,3 +191,51 @@ export function formatColor(c: RGBA): ColorFormats {
 export function extractColorTokens(value: string): string[] {
   return value.match(/#[0-9a-f]{3,8}\b|(?:rgba?|hsla?|oklch|oklab|lab|lch|color)\([^()]*\)/gi) ?? [];
 }
+
+export interface HSVA {
+  h: number;
+  s: number;
+  v: number;
+  a: number;
+}
+
+export function rgbToHsv(c: RGBA): HSVA {
+  const r = c.r / 255;
+  const g = c.g / 255;
+  const b = c.b / 255;
+  const max = Math.max(r, g, b);
+  const d = max - Math.min(r, g, b);
+  let h = 0;
+  if (d !== 0) {
+    if (max === r) h = ((g - b) / d) % 6;
+    else if (max === g) h = (b - r) / d + 2;
+    else h = (r - g) / d + 4;
+  }
+  return { h: (h * 60 + 360) % 360, s: max === 0 ? 0 : d / max, v: max, a: c.a };
+}
+
+export function hsvToRgb(c: HSVA): RGBA {
+  const h = ((c.h % 360) + 360) % 360;
+  const s = clamp(c.s, 0, 1);
+  const v = clamp(c.v, 0, 1);
+  const f = (n: number) => {
+    const k = (n + h / 60) % 6;
+    return v - v * s * Math.max(0, Math.min(k, 4 - k, 1));
+  };
+  return { r: to255(f(5) * 255), g: to255(f(3) * 255), b: to255(f(1) * 255), a: clamp(c.a, 0, 1) };
+}
+
+export type ColorFormat = 'hex' | 'rgb' | 'hsl' | 'oklch';
+
+export function formatAs(c: RGBA, format: ColorFormat): string {
+  switch (format) {
+    case 'rgb':
+      return toRgbString(c);
+    case 'hsl':
+      return toHslString(c);
+    case 'oklch':
+      return toOklchString(c);
+    default:
+      return toHex(c);
+  }
+}
