@@ -21,6 +21,7 @@ export function ColorPicker({ value, swatches, disabled, onChange, onEyedropper 
   const [hsv, setHsv] = useState<HSVA>(() => rgbToHsv(value));
   const [format, setFormat] = useState<ColorFormat>('hex');
   const [draft, setDraft] = useState<string | null>(null);
+  const liveDraft = useRef<string | null>(null);
   const dragging = useRef(false);
   const lastHex = useRef(toHex(value));
 
@@ -59,11 +60,20 @@ export function ColorPicker({ value, swatches, disabled, onChange, onEyedropper 
     emit({ ...hsv, s: clamp01(hsv.s + (step[0] ?? 0)), v: clamp01(hsv.v + (step[1] ?? 0)) });
   };
 
+  const updateDraft = (v: string | null) => {
+    liveDraft.current = v;
+    setDraft(v);
+  };
   const commitDraft = () => {
-    if (draft === null) return;
-    const parsed = parseCssColor(draft);
-    setDraft(null);
+    const text = liveDraft.current;
+    if (text === null) return;
+    const parsed = parseCssColor(text);
+    updateDraft(null);
     if (parsed) emitRgba(parsed);
+  };
+
+  const endDrag = () => {
+    dragging.current = false;
   };
 
   const current = hsvToRgb(hsv);
@@ -75,6 +85,10 @@ export function ColorPicker({ value, swatches, disabled, onChange, onEyedropper 
         aria-label="Saturation and brightness"
         role="slider"
         aria-valuetext={`${Math.round(hsv.s * 100)}% saturation, ${Math.round(hsv.v * 100)}% brightness`}
+        aria-valuenow={Math.round(hsv.s * 100)}
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-disabled={disabled}
         tabIndex={disabled ? -1 : 0}
         onKeyDown={onSquareKey}
         onPointerDown={(e) => {
@@ -86,9 +100,9 @@ export function ColorPicker({ value, swatches, disabled, onChange, onEyedropper 
         onPointerMove={(e) => {
           if (dragging.current && isTrusted(e.nativeEvent)) fromPointer(e);
         }}
-        onPointerUp={() => {
-          dragging.current = false;
-        }}
+        onPointerUp={endDrag}
+        onPointerCancel={endDrag}
+        onLostPointerCapture={endDrag}
         className="relative h-[150px] cursor-crosshair rounded-md outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-500"
         style={{ background: `linear-gradient(to top, #000, transparent), linear-gradient(to right, #fff, ${pure})` }}
       >
@@ -105,7 +119,8 @@ export function ColorPicker({ value, swatches, disabled, onChange, onEyedropper 
         value={Math.round(hsv.h)}
         disabled={disabled}
         onChange={(e) => emit({ ...hsv, h: Number(e.target.value) })}
-        className="w-full"
+        className="h-2.5 w-full appearance-none rounded-full"
+        style={{ background: 'linear-gradient(to right, #f00, #ff0, #0f0, #0ff, #00f, #f0f, #f00)' }}
       />
       <input
         type="range"
@@ -115,7 +130,10 @@ export function ColorPicker({ value, swatches, disabled, onChange, onEyedropper 
         value={Math.round(hsv.a * 100)}
         disabled={disabled}
         onChange={(e) => emit({ ...hsv, a: Number(e.target.value) / 100 })}
-        className="w-full"
+        className="h-2.5 w-full appearance-none rounded-full"
+        style={{
+          background: `linear-gradient(to right, transparent, ${toHex({ ...current, a: 1 })}), conic-gradient(#ccc 25%, #fff 0 50%, #ccc 0 75%, #fff 0) 0 0 / 8px 8px`,
+        }}
       />
       <div className="flex gap-1.5">
         <select
@@ -124,7 +142,7 @@ export function ColorPicker({ value, swatches, disabled, onChange, onEyedropper 
           disabled={disabled}
           onChange={(e) => {
             setFormat(e.target.value as ColorFormat);
-            setDraft(null);
+            updateDraft(null);
           }}
           className={fieldClass}
         >
@@ -137,14 +155,14 @@ export function ColorPicker({ value, swatches, disabled, onChange, onEyedropper 
           aria-label="Color value"
           value={draft ?? formatAs(current, format)}
           disabled={disabled}
-          onChange={(e) => setDraft(e.target.value)}
+          onChange={(e) => updateDraft(e.target.value)}
           onKeyDown={(e) => {
             if (e.key === 'Enter') {
               e.preventDefault();
               commitDraft();
             } else if (e.key === 'Escape') {
               e.preventDefault();
-              setDraft(null);
+              updateDraft(null);
               e.currentTarget.blur();
             }
           }}
@@ -153,7 +171,7 @@ export function ColorPicker({ value, swatches, disabled, onChange, onEyedropper 
         />
       </div>
       <div className="flex items-center justify-between">
-        <span className="text-[11px] text-neutral-500">On this element</span>
+        {swatches.length > 0 ? <span className="text-[11px] text-neutral-500">On this element</span> : <span />}
         {onEyedropper && (
           <button
             type="button"
@@ -161,7 +179,12 @@ export function ColorPicker({ value, swatches, disabled, onChange, onEyedropper 
             disabled={disabled}
             onClick={async (e) => {
               if (!isTrusted(e.nativeEvent)) return;
-              const picked = await onEyedropper();
+              let picked: RGBA | null = null;
+              try {
+                picked = await onEyedropper();
+              } catch {
+                picked = null;
+              }
               if (picked) emitRgba(picked);
             }}
             className="h-[30px] w-[30px] rounded-md border border-neutral-200 text-neutral-600 disabled:opacity-50 dark:border-neutral-700 dark:text-neutral-300"
@@ -171,9 +194,9 @@ export function ColorPicker({ value, swatches, disabled, onChange, onEyedropper 
         )}
       </div>
       <div className="flex flex-wrap gap-1.5">
-        {swatches.map((c) => (
+        {swatches.map((c, i) => (
           <button
-            key={toHex(c)}
+            key={`${toHex(c)}:${i}`}
             type="button"
             aria-label={`Use color ${toHex(c)}`}
             disabled={disabled}
