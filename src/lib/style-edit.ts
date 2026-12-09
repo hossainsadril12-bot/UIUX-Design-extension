@@ -52,13 +52,27 @@ export function nudge(px: number, direction: 1 | -1, shift: boolean): number {
   return px + direction * (shift ? 10 : 1);
 }
 
+export interface EditSummary {
+  id: number;
+  property: string;
+  value: string;
+  count: number;
+  element: Element;
+}
+
 export interface EditStore {
   apply(el: Element, property: string, value: string): void;
+  applyTo(els: readonly Element[], property: string, value: string): void;
   reset(el: Element): void;
+  resetProps(el: Element, properties: readonly string[]): void;
+  resetEdit(id: number): void;
   resetAll(): void;
   changes(el: Element): Record<string, string>;
   isEdited(el: Element, property?: string): boolean;
   editedCount(): number;
+  list(): EditSummary[];
+  setSuspended(on: boolean): void;
+  isSuspended(): boolean;
   version(): number;
   subscribe(listener: () => void): () => void;
 }
@@ -68,63 +82,131 @@ type Styled = Element & ElementCSSInlineStyle;
 interface Entry {
   original: string;
   priority: string;
+  group: number;
+}
+
+interface Group {
+  property: string;
   value: string;
+  members: Set<Element>;
 }
 
 const hasInlineStyle = (el: Element): el is Styled =>
   'style' in el && typeof (el as Styled).style?.setProperty === 'function';
 
-function restore(el: Element, props: Map<string, Entry>): void {
+function restoreOne(el: Element, property: string, entry: Entry): void {
   if (!hasInlineStyle(el)) return;
-  for (const [property, entry] of props) {
-    if (entry.original === '') el.style.removeProperty(property);
-    else el.style.setProperty(property, entry.original, entry.priority);
-  }
+  if (entry.original === '') el.style.removeProperty(property);
+  else el.style.setProperty(property, entry.original, entry.priority);
+}
+
+function writeOne(el: Element, property: string, value: string): void {
+  if (hasInlineStyle(el)) el.style.setProperty(property, value, 'important');
 }
 
 export function createEditStore(): EditStore {
   const edits = new Map<Element, Map<string, Entry>>();
+  const groups = new Map<number, Group>();
   const listeners = new Set<() => void>();
   let version = 0;
+  let nextGroup = 0;
+  let suspended = false;
+
   const emit = () => {
     version += 1;
     for (const listener of listeners) listener();
   };
 
-  return {
-    apply(el, property, value) {
-      if (!hasInlineStyle(el)) return;
-      let props = edits.get(el);
-      if (!props) {
-        props = new Map();
-        edits.set(el, props);
-      }
-      const entry = props.get(property) ?? {
-        original: el.style.getPropertyValue(property),
-        priority: el.style.getPropertyPriority(property),
-        value,
-      };
-      entry.value = value;
-      props.set(property, entry);
-      el.style.setProperty(property, value, 'important');
-      emit();
-    },
-    reset(el) {
+  const leaveGroup = (el: Element, id: number) => {
+    const group = groups.get(id);
+    if (!group) return;
+    group.members.delete(el);
+    if (group.members.size === 0) groups.delete(id);
+  };
+
+  const dropGroup = (id: number): boolean => {
+    const group = groups.get(id);
+    if (!group) return false;
+    for (const el of [...group.members]) {
       const props = edits.get(el);
-      if (!props) return;
-      restore(el, props);
-      edits.delete(el);
-      emit();
-    },
-    resetAll() {
-      if (edits.size === 0) return;
-      for (const [el, props] of edits) restore(el, props);
-      edits.clear();
-      emit();
-    },
+      const entry = props?.get(group.property);
+      if (props && entry) {
+        if (!suspended) restoreOne(el, group.property, entry);
+        props.delete(group.property);
+        if (props.size === 0) edits.delete(el);
+      }
+    }
+    groups.delete(id);
+    return true;
+  };
+
+  const groupsOf = (el: Element, properties?: readonly string[]): number[] => {
+    const ids: number[] = [];
+    for (const [property, entry] of edits.get(el) ?? []) {
+      if (!properties || properties.includes(property)) ids.push(entry.group);
+    }
+    return ids;
+  };
+
+  const dropAll = (ids: number[]) => {
+    let changed = false;
+    for (const id of ids) changed = dropGroup(id) || changed;
+    if (changed) emit();
+  };
+
+  const applyTo = (els: readonly Element[], property: string, value: string) => {
+    if (suspended) return;
+    const targets = [...new Set(els)].filter(hasInlineStyle);
+    if (targets.length === 0) return;
+
+    const current = new Set(targets.map((el) => edits.get(el)?.get(property)?.group));
+    const [onlyId] = current;
+    const reuse =
+      current.size === 1 && onlyId !== undefined ? groups.get(onlyId) : undefined;
+
+    if (reuse && reuse.members.size === targets.length) {
+      reuse.value = value;
+    } else {
+      const id = ++nextGroup;
+      const group: Group = { property, value, members: new Set() };
+      groups.set(id, group);
+      for (const el of targets) {
+        let props = edits.get(el);
+        if (!props) {
+          props = new Map();
+          edits.set(el, props);
+        }
+        const entry = props.get(property);
+        if (entry) {
+          leaveGroup(el, entry.group);
+          entry.group = id;
+        } else {
+          props.set(property, {
+            original: el.style.getPropertyValue(property),
+            priority: el.style.getPropertyPriority(property),
+            group: id,
+          });
+        }
+        group.members.add(el);
+      }
+    }
+    for (const el of targets) writeOne(el, property, value);
+    emit();
+  };
+
+  return {
+    apply: (el, property, value) => applyTo([el], property, value),
+    applyTo,
+    reset: (el) => dropAll(groupsOf(el)),
+    resetProps: (el, properties) => dropAll(groupsOf(el, properties)),
+    resetEdit: (id) => dropAll([id]),
+    resetAll: () => dropAll([...groups.keys()]),
     changes(el) {
       const out: Record<string, string> = {};
-      for (const [property, entry] of edits.get(el) ?? []) out[property] = entry.value;
+      for (const [property, entry] of edits.get(el) ?? []) {
+        const group = groups.get(entry.group);
+        if (group) out[property] = group.value;
+      }
       return out;
     },
     isEdited(el, property) {
@@ -133,6 +215,28 @@ export function createEditStore(): EditStore {
       return property === undefined ? props.size > 0 : props.has(property);
     },
     editedCount: () => edits.size,
+    list: () =>
+      [...groups.entries()]
+        .sort(([a], [b]) => a - b)
+        .flatMap(([id, g]) => {
+          const [element] = g.members;
+          return element
+            ? [{ id, property: g.property, value: g.value, count: g.members.size, element }]
+            : [];
+        }),
+    setSuspended(on) {
+      if (on === suspended) return;
+      suspended = on;
+      for (const [el, props] of edits) {
+        for (const [property, entry] of props) {
+          const group = groups.get(entry.group);
+          if (on) restoreOne(el, property, entry);
+          else if (group) writeOne(el, property, group.value);
+        }
+      }
+      emit();
+    },
+    isSuspended: () => suspended,
     version: () => version,
     subscribe(listener) {
       listeners.add(listener);

@@ -188,3 +188,133 @@ describe('buildCss', () => {
     expect(buildCss({ color: 'red' }, current)).toBe('color: red;');
   });
 });
+
+describe('edit groups', () => {
+  const make = (style = '') => {
+    const el = document.createElement('p');
+    el.setAttribute('style', style);
+    document.body.appendChild(el);
+    return el;
+  };
+
+  it('applies one action to many elements as one group', () => {
+    const store = createEditStore();
+    const [a, b, c] = [make(), make(), make()];
+    store.applyTo([a, b, c], 'font-size', '18px');
+    expect(b.style.getPropertyValue('font-size')).toBe('18px');
+    expect(b.style.getPropertyPriority('font-size')).toBe('important');
+    expect(store.list()).toEqual([{ id: 1, property: 'font-size', value: '18px', count: 3, element: a }]);
+    expect(store.editedCount()).toBe(3);
+  });
+
+  it('reuses the group for the same members and makes a new one for a subset', () => {
+    const store = createEditStore();
+    const [a, b, c] = [make(), make(), make()];
+    store.applyTo([a, b, c], 'font-size', '18px');
+    store.applyTo([c, b, a], 'font-size', '20px');
+    expect(store.list().map((s) => [s.id, s.value, s.count])).toEqual([[1, '20px', 3]]);
+    store.applyTo([a], 'font-size', '30px');
+    expect(store.list().map((s) => [s.id, s.value, s.count])).toEqual([
+      [1, '20px', 2],
+      [2, '30px', 1],
+    ]);
+    expect(a.style.getPropertyValue('font-size')).toBe('30px');
+  });
+
+  it('keeps the first original when an element moves between groups', () => {
+    const store = createEditStore();
+    const [a, b] = [make('font-size: 9px'), make()];
+    store.applyTo([a, b], 'font-size', '18px');
+    store.applyTo([a], 'font-size', '30px');
+    store.resetEdit(2);
+    expect(a.style.getPropertyValue('font-size')).toBe('9px');
+    expect(b.style.getPropertyValue('font-size')).toBe('18px');
+  });
+
+  it('reset on one member resets the whole group for that property', () => {
+    const store = createEditStore();
+    const [a, b] = [make(), make()];
+    store.applyTo([a, b], 'font-size', '18px');
+    store.apply(b, 'color', '#ff0000');
+    store.reset(a);
+    expect(b.style.getPropertyValue('font-size')).toBe('');
+    expect(b.style.getPropertyValue('color')).toBe('#ff0000');
+    expect(store.list().map((s) => s.property)).toEqual(['color']);
+  });
+
+  it('resetProps resets only the named properties', () => {
+    const store = createEditStore();
+    const a = make();
+    store.apply(a, 'font-size', '18px');
+    store.apply(a, 'padding-top', '4px');
+    store.resetProps(a, ['font-size', 'font-weight']);
+    expect(store.changes(a)).toEqual({ 'padding-top': '4px' });
+  });
+
+  it('resetEdit ignores unknown ids and emits only on change', () => {
+    const store = createEditStore();
+    const a = make();
+    store.apply(a, 'font-size', '18px');
+    const v = store.version();
+    store.resetEdit(99);
+    expect(store.version()).toBe(v);
+    store.resetEdit(1);
+    expect(store.version()).toBe(v + 1);
+    expect(store.list()).toEqual([]);
+  });
+
+  it('ignores duplicates and elements without inline style', () => {
+    const store = createEditStore();
+    const a = make();
+    const bare = { nodeType: 1 } as unknown as Element;
+    store.applyTo([a, a, bare], 'font-size', '18px');
+    expect(store.list()[0]?.count).toBe(1);
+    store.applyTo([bare], 'font-size', '18px');
+    expect(store.list()).toHaveLength(1);
+  });
+});
+
+describe('suspend (Before / After)', () => {
+  const make = (style = '') => {
+    const el = document.createElement('p');
+    el.setAttribute('style', style);
+    document.body.appendChild(el);
+    return el;
+  };
+
+  it('shows originals while suspended and restores edits after', () => {
+    const store = createEditStore();
+    const a = make('font-size: 9px !important');
+    store.apply(a, 'font-size', '18px');
+    store.setSuspended(true);
+    expect(store.isSuspended()).toBe(true);
+    expect(a.style.getPropertyValue('font-size')).toBe('9px');
+    expect(a.style.getPropertyPriority('font-size')).toBe('important');
+    expect(store.changes(a)).toEqual({ 'font-size': '18px' });
+    store.setSuspended(false);
+    expect(a.style.getPropertyValue('font-size')).toBe('18px');
+  });
+
+  it('ignores applyTo while suspended and emits once per switch', () => {
+    const store = createEditStore();
+    const a = make();
+    const v = store.version();
+    store.setSuspended(true);
+    store.setSuspended(true);
+    expect(store.version()).toBe(v + 1);
+    store.apply(a, 'font-size', '18px');
+    expect(store.list()).toEqual([]);
+    expect(a.style.getPropertyValue('font-size')).toBe('');
+  });
+
+  it('reset while suspended keeps the original in the DOM and drops the edit', () => {
+    const store = createEditStore();
+    const a = make('color: blue');
+    store.apply(a, 'color', '#ff0000');
+    store.setSuspended(true);
+    store.resetAll();
+    store.setSuspended(false);
+    expect(a.style.getPropertyValue('color')).toBe('blue');
+    expect(store.editedCount()).toBe(0);
+  });
+});
