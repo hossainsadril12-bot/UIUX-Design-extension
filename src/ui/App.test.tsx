@@ -381,3 +381,56 @@ describe('App shadow key target and selection reset', () => {
     expect(toggle().getAttribute('aria-pressed')).toBe('false');
   });
 });
+
+describe('B peek', () => {
+  const up = (target: EventTarget, k: string) =>
+    act(() => {
+      target.dispatchEvent(new KeyboardEvent('keyup', { key: k, bubbles: true, cancelable: true, composed: true }));
+    });
+
+  it('suspends edits while B is held and restores on keyup and blur', async () => {
+    const edits = createEditStore();
+    const el = document.getElementById('pageEl')!;
+    edits.apply(el, 'color', '#ff0000');
+    await act(async () => {
+      render(<App host={host} edits={edits} onClose={onClose} />);
+    });
+    key(document.body, 'b');
+    expect(edits.isSuspended()).toBe(true);
+    expect(el.style.getPropertyValue('color')).toBe('');
+    up(document.body, 'b');
+    expect(edits.isSuspended()).toBe(false);
+    expect(el.style.getPropertyValue('color')).toBe('#ff0000');
+    key(document.body, 'B');
+    act(() => {
+      window.dispatchEvent(new Event('blur'));
+    });
+    expect(edits.isSuspended()).toBe(false);
+  });
+
+  it('ignores untrusted B and B typed in an input', async () => {
+    const edits = createEditStore();
+    await act(async () => {
+      render(<App host={host} edits={edits} onClose={onClose} />);
+    });
+    vi.mocked(isTrusted).mockReturnValue(false);
+    key(document.body, 'b');
+    expect(edits.isSuspended()).toBe(false);
+    vi.mocked(isTrusted).mockReturnValue(true);
+    const input = document.createElement('input');
+    document.body.appendChild(input);
+    key(input, 'b');
+    expect(edits.isSuspended()).toBe(false);
+  });
+
+  it('ends Before when the panel unmounts', async () => {
+    const edits = createEditStore();
+    let unmount = () => {};
+    await act(async () => {
+      ({ unmount } = render(<App host={host} edits={edits} onClose={onClose} />));
+    });
+    key(document.body, 'b');
+    unmount();
+    expect(edits.isSuspended()).toBe(false);
+  });
+});

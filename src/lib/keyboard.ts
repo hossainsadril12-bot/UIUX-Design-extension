@@ -1,4 +1,10 @@
-export type KeyAction = 'toggle-inspect' | 'toggle-measure' | 'exit' | 'select-parent' | 'select-child';
+export type KeyAction =
+  | 'toggle-inspect'
+  | 'toggle-measure'
+  | 'exit'
+  | 'select-parent'
+  | 'select-child'
+  | 'peek-before';
 
 export interface KeyInput {
   key: string;
@@ -28,9 +34,16 @@ export function mapKey(input: KeyInput, state: KeyState): KeyAction | null {
       return state.inspecting && state.hasSelection ? 'select-parent' : null;
     case 'ArrowDown':
       return state.inspecting && state.hasSelection ? 'select-child' : null;
+    case 'b':
+    case 'B':
+      return 'peek-before';
     default:
       return null;
   }
+}
+
+export function isPeekKey(key: string): boolean {
+  return key === 'b' || key === 'B';
 }
 
 export function isEditableTarget(target: EventTarget | null): boolean {
@@ -46,15 +59,17 @@ export function isEditableTarget(target: EventTarget | null): boolean {
 export interface ExitState {
   picking: boolean;
   busy: boolean;
+  drawerOpen: boolean;
   measuring: boolean;
   inspecting: boolean;
 }
 
-export type ExitStep = 'cancel-pick' | 'ignore' | 'exit-measure' | 'exit-inspect' | 'close';
+export type ExitStep = 'cancel-pick' | 'ignore' | 'close-drawer' | 'exit-measure' | 'exit-inspect' | 'close';
 
 export function exitStep(s: ExitState): ExitStep {
   if (s.picking) return 'cancel-pick';
   if (s.busy) return 'ignore';
+  if (s.drawerOpen) return 'close-drawer';
   if (s.measuring) return 'exit-measure';
   if (s.inspecting) return 'exit-inspect';
   return 'close';

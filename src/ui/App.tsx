@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { getChildTarget, getParentTarget } from '../lib/element-tree';
-import { exitStep, isEditableTarget, keyTarget, mapKey } from '../lib/keyboard';
+import { exitStep, isEditableTarget, isPeekKey, keyTarget, mapKey } from '../lib/keyboard';
 import type { EditStore } from '../lib/style-edit';
 import { isTrusted } from '../lib/trust';
 import { themeItem, type Theme } from '../lib/theme';
@@ -25,6 +25,7 @@ export function App({ host, edits, onClose }: AppProps) {
 
   const [measuring, setMeasuring] = useState(false);
   const [altHeld, setAltHeld] = useState(false);
+  const [peek, setPeek] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const editVersion = useSyncExternalStore(edits.subscribe, edits.version);
 
@@ -37,9 +38,14 @@ export function App({ host, edits, onClose }: AppProps) {
       if (e.key === 'Alt' && isTrusted(e)) setAltHeld(true);
     };
     const up = (e: KeyboardEvent) => {
-      if (e.key === 'Alt' && isTrusted(e)) setAltHeld(false);
+      if (!isTrusted(e)) return;
+      if (e.key === 'Alt') setAltHeld(false);
+      if (isPeekKey(e.key)) setPeek(false);
     };
-    const blur = () => setAltHeld(false);
+    const blur = () => {
+      setAltHeld(false);
+      setPeek(false);
+    };
     window.addEventListener('keydown', down, true);
     window.addEventListener('keyup', up, true);
     window.addEventListener('blur', blur);
@@ -49,6 +55,12 @@ export function App({ host, edits, onClose }: AppProps) {
       window.removeEventListener('blur', blur);
     };
   }, []);
+
+  useEffect(() => {
+    edits.setSuspended(peek);
+  }, [edits, peek]);
+
+  useEffect(() => () => edits.setSuspended(false), [edits]);
 
   const measureTo =
     selected && hovered && hovered !== selected && (measuring || altHeld) ? hovered : null;
@@ -79,6 +91,7 @@ export function App({ host, edits, onClose }: AppProps) {
         const step = exitStep({
           picking: mode === 'awaiting-click',
           busy: mode === 'capturing',
+          drawerOpen: false,
           measuring,
           inspecting,
         });
@@ -88,6 +101,8 @@ export function App({ host, edits, onClose }: AppProps) {
         else if (step === 'close') onClose();
       } else if (mode !== 'idle') {
         return;
+      } else if (action === 'peek-before') {
+        setPeek(true);
       } else if (action === 'toggle-inspect') {
         setInspecting((v) => !v);
       } else if (action === 'toggle-measure') {

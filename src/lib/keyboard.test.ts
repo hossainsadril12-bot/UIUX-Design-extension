@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { exitStep, isEditableTarget, keyTarget, mapKey, type KeyInput } from './keyboard';
+import { exitStep, isEditableTarget, isPeekKey, keyTarget, mapKey, type KeyInput } from './keyboard';
 
 const key = (k: string, extra: Partial<KeyInput> = {}): KeyInput => ({
   key: k,
@@ -50,13 +50,44 @@ describe('M key', () => {
 });
 
 describe('exitStep', () => {
-  const base = { picking: false, busy: false, measuring: false, inspecting: false };
+  const base = { picking: false, busy: false, measuring: false, inspecting: false, drawerOpen: false };
   it('follows: cancel pick, then measure, then inspect, then close', () => {
     expect(exitStep({ ...base, picking: true, measuring: true, inspecting: true })).toBe('cancel-pick');
     expect(exitStep({ ...base, busy: true, measuring: true })).toBe('ignore');
     expect(exitStep({ ...base, measuring: true, inspecting: true })).toBe('exit-measure');
     expect(exitStep({ ...base, inspecting: true })).toBe('exit-inspect');
     expect(exitStep(base)).toBe('close');
+  });
+});
+
+describe('peek and drawer keys', () => {
+  const input = (key: string, extra: Partial<KeyInput> = {}): KeyInput => ({
+    key,
+    altKey: false,
+    ctrlKey: false,
+    metaKey: false,
+    targetIsEditable: false,
+    ...extra,
+  });
+  it('maps b and B to peek-before in any state', () => {
+    expect(mapKey(input('b'), { inspecting: false, hasSelection: false })).toBe('peek-before');
+    expect(mapKey(input('B'), { inspecting: true, hasSelection: true })).toBe('peek-before');
+  });
+  it('ignores b with modifiers or in editable targets', () => {
+    expect(mapKey(input('b', { ctrlKey: true }), { inspecting: true, hasSelection: true })).toBeNull();
+    expect(mapKey(input('b', { targetIsEditable: true }), { inspecting: true, hasSelection: true })).toBeNull();
+  });
+  it('isPeekKey', () => {
+    expect(isPeekKey('b')).toBe(true);
+    expect(isPeekKey('B')).toBe(true);
+    expect(isPeekKey('v')).toBe(false);
+  });
+  it('Esc closes the drawer after a pick and before measure', () => {
+    const base = { picking: false, busy: false, measuring: true, inspecting: true, drawerOpen: true };
+    expect(exitStep({ ...base, picking: true })).toBe('cancel-pick');
+    expect(exitStep({ ...base, busy: true })).toBe('ignore');
+    expect(exitStep(base)).toBe('close-drawer');
+    expect(exitStep({ ...base, drawerOpen: false })).toBe('exit-measure');
   });
 });
 
