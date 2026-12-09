@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import type { FontSourceKind, TypographyInfo } from '../../lib/types';
 import { formatPx, pxToRem } from '../../lib/units';
 import { CopyValue } from '../CopyValue';
+import type { TypeProp } from '../drawers/TypographyDrawer';
 import { Section } from '../Section';
 
 const SOURCE_LABEL: Record<FontSourceKind, string> = {
@@ -11,11 +12,35 @@ const SOURCE_LABEL: Record<FontSourceKind, string> = {
   system: 'System / local',
 };
 
-function Row({ label, children }: { label: string; children: ReactNode }) {
+function Row({
+  label,
+  children,
+  edit,
+}: {
+  label: string;
+  children: ReactNode;
+  edit?: { prop: TypeProp; name: string; onEdit?: (p: TypeProp) => void; locked?: boolean; edited?: boolean };
+}) {
   return (
     <>
       <dt className="text-neutral-500">{label}</dt>
-      <dd className="flex flex-wrap items-center gap-1">{children}</dd>
+      <dd
+        data-edited={edit?.edited ? 'true' : undefined}
+        className={`flex flex-wrap items-center gap-1 ${edit?.edited ? 'text-sky-600 dark:text-sky-400' : ''}`}
+      >
+        {children}
+        {edit?.onEdit && (
+          <button
+            type="button"
+            aria-label={`Edit ${edit.name}`}
+            disabled={edit.locked}
+            onClick={() => edit.onEdit?.(edit.prop)}
+            className="ml-auto rounded px-1 text-neutral-400 hover:bg-neutral-100 hover:text-neutral-700 disabled:opacity-40 dark:hover:bg-neutral-800 dark:hover:text-neutral-200"
+          >
+            ✎
+          </button>
+        )}
+      </dd>
     </>
   );
 }
@@ -34,13 +59,16 @@ function Badge({ ok, children }: { ok: boolean; children: string }) {
   );
 }
 
-export function TypographySection({
-  typography: t,
-  rootFontSize,
-}: {
+export interface TypographySectionProps {
   typography: TypographyInfo | null;
   rootFontSize: number;
-}) {
+  onEdit?: (focus: TypeProp) => void;
+  locked?: boolean;
+  isEdited?: (p: TypeProp) => boolean;
+}
+
+export function TypographySection({ typography: t, rootFontSize, onEdit, locked, isEdited }: TypographySectionProps) {
+  const edit = (prop: TypeProp, name: string) => ({ prop, name, onEdit, locked, edited: isEdited?.(prop) ?? false });
   if (!t) {
     return (
       <Section title="Typography">
@@ -51,7 +79,7 @@ export function TypographySection({
   return (
     <Section title="Typography">
       <dl className="grid grid-cols-[84px_1fr] items-center gap-x-2 gap-y-1">
-        <Row label="Font">
+        <Row label="Font" edit={edit('font-family', 'font')}>
           <CopyValue value={t.renderedFamily} />
           {t.isFallback && (
             <span className="text-amber-600 dark:text-amber-400">
@@ -76,14 +104,14 @@ export function TypographySection({
             <span>{SOURCE_LABEL[t.source.kind]}</span>
           )}
         </Row>
-        <Row label="Size">
+        <Row label="Size" edit={edit('font-size', 'size')}>
           <CopyValue value={formatPx(t.fontSize)} />
           <CopyValue value={pxToRem(t.fontSize, rootFontSize)} />
         </Row>
-        <Row label="Weight">
+        <Row label="Weight" edit={edit('font-weight', 'weight')}>
           <CopyValue value={String(t.fontWeight)} />
         </Row>
-        <Row label="Line height">
+        <Row label="Line height" edit={edit('line-height', 'line height')}>
           {t.lineHeight === null ? (
             <span className="font-mono">normal</span>
           ) : (
@@ -93,7 +121,7 @@ export function TypographySection({
             </>
           )}
         </Row>
-        <Row label="Letter spacing">
+        <Row label="Letter spacing" edit={edit('letter-spacing', 'letter spacing')}>
           {t.letterSpacing === null ? (
             <span className="font-mono">normal</span>
           ) : (

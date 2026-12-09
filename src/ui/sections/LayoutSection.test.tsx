@@ -102,23 +102,24 @@ describe('LayoutSection', () => {
     expect(copyText).toHaveBeenCalledWith('24px');
   });
 
-  it('Reset, Reset all and Copy CSS', () => {
+  it('Reset clears spacing only and shows the CSS preview', () => {
     edits.apply(el, 'padding-left', '32px');
     edits.apply(el, 'padding-right', '32px');
+    edits.apply(el, 'font-size', '20px');
     renderIt();
     expect(screen.getByText('edited')).toBeTruthy();
     expect(screen.getByText('padding: 12px 32px;')).toBeTruthy();
-    fireEvent.click(screen.getByText('Copy CSS'));
-    expect(copyText).toHaveBeenCalledWith('padding: 12px 32px;');
     fireEvent.click(screen.getByText('Reset'));
     expect(el.style.getPropertyValue('padding-left')).toBe('24px');
-    expect(edits.isEdited(el)).toBe(false);
+    expect(edits.changes(el)).toEqual({ 'font-size': '20px' });
   });
 
-  it('disables Reset, Reset all and Copy CSS with no edits', () => {
-    renderIt();
+  it('disables Reset with no spacing edits and fields when disabled', () => {
+    edits.apply(el, 'font-size', '20px');
+    render(<LayoutSection element={el} box={box()} layout={flex} rootFontSize={16} gaps={[]} edits={edits} disabled />);
     expect((screen.getByText('Reset') as HTMLButtonElement).disabled).toBe(true);
-    expect((screen.getByText('Reset all') as HTMLButtonElement).disabled).toBe(true);
-    expect((screen.getByText('Copy CSS') as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByLabelText('margin top') as HTMLInputElement).disabled).toBe(true);
+    expect(screen.queryByText('Reset all')).toBeNull();
+    expect(screen.queryByText('Copy CSS')).toBeNull();
   });
 });
