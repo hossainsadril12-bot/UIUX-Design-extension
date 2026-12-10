@@ -1,14 +1,38 @@
-import { useState, useSyncExternalStore } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { elementLabel } from '../lib/element-tree';
 import type { EditStore } from '../lib/style-edit';
+import { isTrusted } from '../lib/trust';
 
 export function EditsList({ edits, locked }: { edits: EditStore; locked: boolean }) {
   useSyncExternalStore(edits.subscribe, edits.version);
   const [open, setOpen] = useState(false);
   const items = edits.list();
+  const rootRef = useRef<HTMLDivElement>(null);
+
+  // A trusted pointer press outside the list closes it.
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e: PointerEvent) => {
+      const root = rootRef.current;
+      if (root && isTrusted(e) && !e.composedPath().includes(root)) setOpen(false);
+    };
+    window.addEventListener('pointerdown', onDown, true);
+    return () => window.removeEventListener('pointerdown', onDown, true);
+  }, [open]);
 
   return (
-    <div className="relative flex-1">
+    <div
+      ref={rootRef}
+      className="relative flex-1"
+      data-own-escape={open ? '' : undefined}
+      onKeyDown={(e) => {
+        if (open && e.key === 'Escape') {
+          e.preventDefault();
+          e.stopPropagation();
+          setOpen(false);
+        }
+      }}
+    >
       <button
         type="button"
         aria-expanded={open}

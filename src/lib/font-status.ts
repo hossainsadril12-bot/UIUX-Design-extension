@@ -1,5 +1,5 @@
 // src/lib/font-status.ts
-import { FONT_LINK_ATTR } from './google-fonts';
+import { fontLinkFor } from './google-fonts';
 import { isGenericFamily, normalizeFamily } from './typography';
 
 export type FontStatus = 'ok' | 'blocked' | 'missing';
@@ -35,9 +35,7 @@ export function waitForLink(link: HTMLLinkElement, timeoutMs: number): Promise<b
 }
 
 export async function googleFontStatus(doc: Document, family: string, timeoutMs = 5000): Promise<FontStatus> {
-  const link = Array.from(doc.querySelectorAll<HTMLLinkElement>(`link[${FONT_LINK_ATTR}]`)).find(
-    (l) => l.getAttribute(FONT_LINK_ATTR) === family,
-  );
+  const link = fontLinkFor(doc, family);
   if (!link || !(await waitForLink(link, timeoutMs))) return 'blocked';
   try {
     const faces = await doc.fonts.load(`16px "${family}"`);
@@ -51,12 +49,15 @@ export function localFontStatus(family: string, isAvailable: (family: string) =>
   return isAvailable(family) ? 'ok' : 'missing';
 }
 
+const WEIGHT_KEYWORDS: Record<string, number> = { normal: 400, bold: 700 };
+const weightNumber = (token: string): number => WEIGHT_KEYWORDS[token] ?? Number(token);
+
 export function pageFontWeights(doc: Document, family: string): number[] {
   const key = normalizeFamily(family);
   const weights = new Set<number>();
   for (const face of facesOf(doc)) {
     if (normalizeFamily(face.family) !== key) continue;
-    const [lo = NaN, hi = lo] = face.weight.trim().split(/\s+/).map(Number);
+    const [lo = NaN, hi = lo] = face.weight.trim().toLowerCase().split(/\s+/).map(weightNumber);
     for (const w of ALL_WEIGHTS) if (w >= lo && w <= hi) weights.add(w);
   }
   return [...weights].sort((a, b) => a - b);

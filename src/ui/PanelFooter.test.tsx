@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+vi.mock('../lib/trust', () => ({ isTrusted: vi.fn(() => true) }));
 vi.mock('../lib/clipboard', () => ({ copyText: vi.fn(() => Promise.resolve(true)) }));
 
 import { copyText } from '../lib/clipboard';
@@ -48,5 +49,29 @@ describe('PanelFooter', () => {
     edits.apply(a, 'font-size', '18px');
     render(<PanelFooter edits={edits} selected={a} locked />);
     expect((screen.getByText('Reset all') as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it('Edits list Reset is locked in Before (M9)', () => {
+    edits.apply(a, 'font-size', '18px');
+    render(<PanelFooter edits={edits} selected={a} locked />);
+    fireEvent.click(screen.getByText('Edits · 1'));
+    const reset = screen.getByLabelText('Reset font-size 18px') as HTMLButtonElement;
+    expect(reset.disabled).toBe(true);
+    fireEvent.click(reset);
+    expect(edits.changes(a)).toEqual({ 'font-size': '18px' });
+  });
+
+  it('Edits list closes on Escape and on an outside press (M11)', () => {
+    edits.apply(a, 'font-size', '18px');
+    render(<PanelFooter edits={edits} selected={a} locked={false} />);
+    const toggle = screen.getByText('Edits · 1');
+    fireEvent.click(toggle);
+    fireEvent.keyDown(screen.getByLabelText('Reset font-size 18px'), { key: 'Escape' });
+    expect(screen.queryByLabelText('Reset font-size 18px')).toBeNull();
+    fireEvent.click(toggle);
+    fireEvent.pointerDown(screen.getByLabelText('Reset font-size 18px'));
+    expect(screen.getByLabelText('Reset font-size 18px')).toBeTruthy();
+    fireEvent.pointerDown(document.body);
+    expect(screen.queryByLabelText('Reset font-size 18px')).toBeNull();
   });
 });

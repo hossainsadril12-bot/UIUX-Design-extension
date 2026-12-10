@@ -19,6 +19,18 @@ vi.mock('../lib/pixel-pick', () => ({
 // happy-dom events are untrusted; tests flip this to simulate trusted/untrusted input.
 vi.mock('../lib/trust', () => ({ isTrusted: vi.fn(() => true) }));
 
+const drawerElements = vi.hoisted(() => [] as Element[]);
+vi.mock('./drawers/TypographyDrawer', async (orig) => {
+  const real = await orig<typeof import('./drawers/TypographyDrawer')>();
+  return {
+    ...real,
+    TypographyDrawer: (props: Parameters<typeof real.TypographyDrawer>[0]) => {
+      drawerElements.push(props.element);
+      return real.TypographyDrawer(props);
+    },
+  };
+});
+
 import { isTrusted } from '../lib/trust';
 import { createEditStore } from '../lib/style-edit';
 import { App } from './App';
@@ -402,6 +414,7 @@ describe('B peek', () => {
     expect(edits.isSuspended()).toBe(false);
     expect(el.style.getPropertyValue('color')).toBe('#ff0000');
     key(document.body, 'B');
+    expect(edits.isSuspended()).toBe(true);
     act(() => {
       window.dispatchEvent(new Event('blur'));
     });
@@ -483,9 +496,27 @@ describe('edit drawer and Before/After', () => {
     expect(edits.isSuspended()).toBe(false);
   });
 
+  it('a transparent element still offers its background for editing (I1)', async () => {
+    await renderSelected();
+    fireEvent.click(screen.getByLabelText('Edit background color'));
+    expect(screen.getByText('Edit background color')).toBeTruthy();
+  });
+
+  it('Esc with the Edits list open closes only the list (M11)', async () => {
+    const { el, edits } = await renderSelected();
+    act(() => edits.apply(el, 'font-size', '20px'));
+    const toggle = screen.getByText('Edits · 1');
+    fireEvent.click(toggle);
+    toggle.focus();
+    key(toggle, 'Escape');
+    expect(screen.queryByLabelText('Reset font-size 20px')).toBeNull();
+    expect(pressed()).toBe('true');
+  });
+
   it('closes the drawer when the selection changes', async () => {
     const { el } = await renderSelected();
     fireEvent.click(screen.getByLabelText('Edit size'));
+    expect(screen.getByText('Edit typography')).toBeTruthy();
     const other = document.createElement('p');
     other.textContent = 'Other';
     document.body.appendChild(other);
@@ -495,5 +526,19 @@ describe('edit drawer and Before/After', () => {
     });
     expect(screen.queryByText('Edit typography')).toBeNull();
     expect(el).toBeTruthy();
+  });
+
+  it('never renders the open drawer for the newly selected element (M6)', async () => {
+    const { el } = await renderSelected();
+    fireEvent.click(screen.getByLabelText('Edit size'));
+    expect(drawerElements).toContain(el);
+    const other = document.createElement('p');
+    other.textContent = 'Other';
+    document.body.appendChild(other);
+    document.elementFromPoint = vi.fn(() => other);
+    act(() => {
+      other.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1, clientX: 9, clientY: 9 }));
+    });
+    expect(drawerElements).not.toContain(other);
   });
 });

@@ -48,6 +48,16 @@ export function googleFontHref(font: GoogleFont): string {
   return `https://fonts.googleapis.com/css2?family=${family}:wght@${font.weights.join(';')}&display=swap`;
 }
 
+/** Links this extension created. A page-planted link with our attribute is never trusted or removed. */
+const ownLinks = new WeakSet<HTMLLinkElement>();
+
+const ownLinksIn = (doc: Document): HTMLLinkElement[] =>
+  Array.from(doc.querySelectorAll<HTMLLinkElement>(`link[${FONT_LINK_ATTR}]`)).filter((l) => ownLinks.has(l));
+
+export function fontLinkFor(doc: Document, family: string): HTMLLinkElement | null {
+  return ownLinksIn(doc).find((l) => l.getAttribute(FONT_LINK_ATTR) === family) ?? null;
+}
+
 export function syncFontLinks(doc: Document, families: readonly string[]): void {
   const wanted = new Map<string, GoogleFont>();
   for (const name of families) {
@@ -56,7 +66,7 @@ export function syncFontLinks(doc: Document, families: readonly string[]): void 
   }
   const head = doc.head;
   if (!head) return;
-  for (const link of Array.from(head.querySelectorAll<HTMLLinkElement>(`link[${FONT_LINK_ATTR}]`))) {
+  for (const link of ownLinksIn(doc)) {
     const name = link.getAttribute(FONT_LINK_ATTR) ?? '';
     if (wanted.has(name)) wanted.delete(name);
     else link.remove();
@@ -64,15 +74,23 @@ export function syncFontLinks(doc: Document, families: readonly string[]): void 
   for (const font of wanted.values()) {
     const link = doc.createElement('link');
     link.rel = 'stylesheet';
+    link.referrerPolicy = 'no-referrer';
     link.href = googleFontHref(font);
     link.setAttribute(FONT_LINK_ATTR, font.family);
+    ownLinks.add(link);
     head.appendChild(link);
   }
 }
 
-export function familiesInEdits(summaries: readonly { property: string; value: string }[]): string[] {
+/** Tag on font-family edits picked or hovered from a row of the bundled Google list. */
+export const GOOGLE_TAG = 'google';
+
+/** Families that need a Google stylesheet: only edits tagged as Google rows, never page or local fonts. */
+export function familiesInEdits(
+  summaries: readonly { property: string; value: string; tag?: string }[],
+): string[] {
   return summaries
-    .filter((s) => s.property === 'font-family')
+    .filter((s) => s.property === 'font-family' && s.tag === GOOGLE_TAG)
     .map((s) => parseFontFamilyList(s.value)[0] ?? '')
     .filter((name) => name !== '');
 }

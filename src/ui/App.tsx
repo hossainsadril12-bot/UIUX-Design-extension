@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { getChildTarget, getParentTarget } from '../lib/element-tree';
-import { exitStep, isEditableTarget, isPeekKey, keyTarget, mapKey } from '../lib/keyboard';
+import { exitStep, isEditableTarget, isPeekKey, keyTarget, mapKey, ownsEscape } from '../lib/keyboard';
 import type { EditStore } from '../lib/style-edit';
 import { isTrusted } from '../lib/trust';
 import { themeItem, type Theme } from '../lib/theme';
@@ -84,15 +84,16 @@ export function App({ host, edits, onClose }: AppProps) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (!isTrusted(e)) return;
+      const target = keyTarget(e.composedPath(), e.target, host, rootRef.current?.getRootNode() ?? null);
+      // An open popover (font list, edits list) closes itself on Escape.
+      if (e.key === 'Escape' && ownsEscape(target)) return;
       const action = mapKey(
         {
           key: e.key,
           altKey: e.altKey,
           ctrlKey: e.ctrlKey,
           metaKey: e.metaKey,
-          targetIsEditable: isEditableTarget(
-            keyTarget(e.composedPath(), e.target, host, rootRef.current?.getRootNode() ?? null),
-          ),
+          targetIsEditable: isEditableTarget(target),
         },
         { inspecting, hasSelection: selected !== null },
       );

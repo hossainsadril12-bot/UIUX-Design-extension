@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { exitStep, isEditableTarget, isPeekKey, keyTarget, mapKey, type KeyInput } from './keyboard';
+import { exitStep, isEditableTarget, isPeekKey, keyTarget, mapKey, ownsEscape, type KeyInput } from './keyboard';
 
 const key = (k: string, extra: Partial<KeyInput> = {}): KeyInput => ({
   key: k,
@@ -134,5 +134,16 @@ describe('isEditableTarget', () => {
     expect(isEditableTarget(document.createElement('button'))).toBe(false);
     expect(isEditableTarget(null)).toBe(false);
     expect(isEditableTarget(window)).toBe(false);
+  });
+});
+
+describe('ownsEscape', () => {
+  it('is true inside an element marked data-own-escape, false elsewhere', () => {
+    document.body.innerHTML = '<div data-own-escape><button id="in">x</button></div><button id="out">y</button>';
+    expect(ownsEscape(document.getElementById('in'))).toBe(true);
+    expect(ownsEscape(document.getElementById('out'))).toBe(false);
+    expect(ownsEscape(null)).toBe(false);
+    expect(ownsEscape(document)).toBe(false);
+    document.body.innerHTML = '';
   });
 });

@@ -17,13 +17,13 @@ import {
   pageFontFamilies,
   pageFontWeights,
 } from '../../lib/font-status';
-import { findGoogleFont, genericForCategory } from '../../lib/google-fonts';
+import { findGoogleFont, genericForCategory, GOOGLE_TAG } from '../../lib/google-fonts';
 import type { EditStore } from '../../lib/style-edit';
 import { parseFontFamilyList } from '../../lib/typography';
 import { readRootFontSize, formatNumber } from '../../lib/units';
 import { FontPicker, type FontOption } from '../FontPicker';
 import { ValueField } from '../ValueField';
-import { Drawer, useScopeTargets, type Scope } from './Drawer';
+import { Drawer, useSameStyle, type Scope } from './Drawer';
 
 export type TypeProp = 'font-family' | 'font-size' | 'font-weight' | 'line-height' | 'letter-spacing';
 export const TYPE_PROPS: readonly TypeProp[] = ['font-family', 'font-size', 'font-weight', 'line-height', 'letter-spacing'];
@@ -49,9 +49,9 @@ export function TypographyDrawer({ element, host, edits, editVersion, locked, fo
   const [localFamilies, setLocalFamilies] = useState<string[] | null>(null);
   const pickToken = useRef(0);
   const unmounted = useRef(false);
-  const beforePreview = useRef<string | null | undefined>(undefined);
-  const same = useScopeTargets(element, 'text', 'same', host);
-  const targets = scope === 'this' ? [element] : same;
+  const previewing = useRef(false);
+  const same = useSameStyle(element, 'text', host);
+  const targets = scope === 'this' ? [element] : same.get();
   const doc = element.ownerDocument;
   const rootFontSize = readRootFontSize(doc);
 
@@ -71,18 +71,23 @@ export function TypographyDrawer({ element, host, edits, editVersion, locked, fo
   const letter = parseFloat(letterRaw) || 0;
   const google = findGoogleFont(family);
   const realWeights = google ? google.weights : pageFontWeights(doc, family);
+  // An odd computed weight (for example 450) gets its own option so the menu is never blank.
+  const weightOptions = FONT_WEIGHTS.includes(weight) ? FONT_WEIGHTS : [...FONT_WEIGHTS, weight].sort((x, y) => x - y);
 
   useEffect(() => setMessage(null), [element]);
   useEffect(() => {
     unmounted.current = false;
     return () => {
       unmounted.current = true;
+      if (previewing.current) edits.cancelPreview();
+      previewing.current = false;
     };
-  }, []);
+  }, [edits]);
 
-  const write = (property: TypeProp, value: string | null) => {
-    if (value !== null && !locked) edits.applyTo(targets, property, value);
+  const write = (property: TypeProp, value: string | null, tag?: string) => {
+    if (value !== null && !locked) edits.applyTo(targets, property, value, tag);
   };
+  const tagFor = (option: FontOption) => (option.source === 'google' ? GOOGLE_TAG : undefined);
   const edited = (p: TypeProp) => edits.isEdited(element, p);
 
   const valueFor = (option: FontOption): string | null => {
@@ -90,25 +95,32 @@ export function TypographyDrawer({ element, host, edits, editVersion, locked, fo
     return fontFamilyValue(option.family, g ? genericForCategory(g.category) : genericOf(families));
   };
 
+  // Hover writes go through an edit-store preview, so leaving restores every target's own
+  // entry and group exactly (no spread to the group, no split of a group).
+  const endPreview = () => {
+    if (!previewing.current) return;
+    previewing.current = false;
+    edits.cancelPreview();
+  };
+
   const onPreview = (option: FontOption | null) => {
-    if (locked) return;
-    if (option) {
-      if (beforePreview.current === undefined) beforePreview.current = edits.changes(element)['font-family'] ?? null;
-      write('font-family', valueFor(option));
+    if (!option) {
+      endPreview();
       return;
     }
-    const before = beforePreview.current;
-    beforePreview.current = undefined;
-    if (before === undefined) return;
-    if (before === null) edits.resetProps(element, ['font-family']);
-    else write('font-family', before);
+    if (locked) return;
+    if (!previewing.current) {
+      edits.beginPreview('font-family');
+      previewing.current = true;
+    }
+    write('font-family', valueFor(option), tagFor(option));
   };
 
   const onPick = async (option: FontOption) => {
-    beforePreview.current = undefined;
+    endPreview();
     const token = ++pickToken.current;
     const name = cleanFamilyName(option.family);
-    write('font-family', valueFor(option));
+    write('font-family', valueFor(option), tagFor(option));
     setMessage(null);
     if (!name) return;
     const status =
@@ -125,7 +137,7 @@ export function TypographyDrawer({ element, host, edits, editVersion, locked, fo
     <Drawer
       title="Edit typography"
       scope={scope}
-      matchCount={same.length}
+      matchCount={scope === 'same' ? targets.length : same.count}
       locked={locked}
       resetDisabled={!TYPE_PROPS.some(edited)}
       onScope={setScope}
@@ -138,6 +150,7 @@ export function TypographyDrawer({ element, host, edits, editVersion, locked, fo
         localFamilies={localFamilies}
         canListLocal={hasLocalFontAccess()}
         disabled={locked}
+        autoFocus={focus === 'font-family'}
         onPreview={onPreview}
         onPick={(o) => void onPick(o)}
         onListLocal={() => void listLocalFamilies().then(setLocalFamilies)}
@@ -176,7 +189,7 @@ export function TypographyDrawer({ element, host, edits, editVersion, locked, fo
             onChange={(e) => write('font-weight', FONT_WEIGHTS.includes(Number(e.target.value)) ? e.target.value : null)}
             className={`w-full min-w-0 bg-transparent font-mono text-xs outline-none ${edited('font-weight') ? 'font-semibold text-sky-600 dark:text-sky-400' : ''}`}
           >
-            {FONT_WEIGHTS.map((w) => (
+            {weightOptions.map((w) => (
               <option key={w} value={String(w)}>
                 {realWeights.includes(w) ? `${w} ●` : String(w)}
               </option>

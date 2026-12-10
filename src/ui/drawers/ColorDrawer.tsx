@@ -5,7 +5,7 @@ import { hasEyeDropper, pickWithEyeDropper } from '../../lib/pixel-pick';
 import type { EditStore } from '../../lib/style-edit';
 import type { RGBA } from '../../lib/types';
 import { ColorPicker } from '../ColorPicker';
-import { Drawer, useScopeTargets, type Scope } from './Drawer';
+import { Drawer, useSameStyle, type Scope } from './Drawer';
 
 export type EditableColorRole = 'text' | 'background' | 'border';
 
@@ -36,8 +36,8 @@ function propertiesFor(role: EditableColorRole, style: CSSStyleDeclaration): str
 
 export function ColorDrawer({ element, role, host, edits, editVersion, locked, onClose }: ColorDrawerProps) {
   const [scope, setScope] = useState<Scope>('this');
-  const same = useScopeTargets(element, role === 'text' ? 'text' : 'box', 'same', host);
-  const targets = scope === 'this' ? [element] : same;
+  const same = useSameStyle(element, role === 'text' ? 'text' : 'box', host);
+  const targets = scope === 'this' ? [element] : same.get();
   const pending = useRef<RGBA | null>(null);
   const frame = useRef(0);
 
@@ -47,7 +47,11 @@ export function ColorDrawer({ element, role, host, edits, editVersion, locked, o
     [element, editVersion],
   );
   const properties = propertiesFor(role, style);
-  const value = parseCssColor(style.getPropertyValue(properties[0] ?? 'color') || 'transparent') ?? BLACK;
+  const read = parseCssColor(style.getPropertyValue(properties[0] ?? 'color') || 'transparent') ?? BLACK;
+  // A transparent, unedited colour starts the picker opaque, so the first drag is visible.
+  // Once edited, the real value is shown (the user may set alpha 0 on purpose).
+  const edited = properties.some((p) => edits.isEdited(element, p));
+  const value = read.a === 0 && !edited ? { ...read, a: 1 } : read;
   const swatches = ['color', 'background-color', 'border-top-color']
     .map((p) => parseCssColor(style.getPropertyValue(p) || 'transparent'))
     .filter((c): c is RGBA => c !== null && c.a > 0);
@@ -82,9 +86,9 @@ export function ColorDrawer({ element, role, host, edits, editVersion, locked, o
     <Drawer
       title={TITLE[role]}
       scope={scope}
-      matchCount={same.length}
+      matchCount={scope === 'same' ? targets.length : same.count}
       locked={locked}
-      resetDisabled={!properties.some((p) => edits.isEdited(element, p))}
+      resetDisabled={!edited}
       onScope={setScope}
       onReset={() => edits.resetProps(element, properties)}
       onClose={onClose}

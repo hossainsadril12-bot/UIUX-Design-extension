@@ -58,11 +58,17 @@ export interface EditSummary {
   value: string;
   count: number;
   element: Element;
+  /** Where the value came from, for example 'google' for a row of the bundled Google list. */
+  tag?: string;
 }
 
 export interface EditStore {
-  apply(el: Element, property: string, value: string): void;
-  applyTo(els: readonly Element[], property: string, value: string): void;
+  apply(el: Element, property: string, value: string, tag?: string): void;
+  applyTo(els: readonly Element[], property: string, value: string, tag?: string): void;
+  /** Snapshot every edit of `property`; cancelPreview restores it exactly (entries and groups). */
+  beginPreview(property: string): void;
+  cancelPreview(): void;
+  commitPreview(): void;
   reset(el: Element): void;
   resetProps(el: Element, properties: readonly string[]): void;
   resetEdit(id: number): void;
@@ -88,7 +94,14 @@ interface Entry {
 interface Group {
   property: string;
   value: string;
+  tag?: string;
   members: Set<Element>;
+}
+
+interface PreviewSnapshot {
+  property: string;
+  entries: Map<Element, Entry>;
+  groups: Map<number, Group>;
 }
 
 const hasInlineStyle = (el: Element): el is Styled =>
@@ -111,6 +124,7 @@ export function createEditStore(): EditStore {
   let version = 0;
   let nextGroup = 0;
   let suspended = false;
+  let preview: PreviewSnapshot | null = null;
 
   const emit = () => {
     version += 1;
@@ -154,7 +168,7 @@ export function createEditStore(): EditStore {
     if (changed) emit();
   };
 
-  const applyTo = (els: readonly Element[], property: string, value: string) => {
+  const applyTo = (els: readonly Element[], property: string, value: string, tag?: string) => {
     if (suspended) return;
     const targets = [...new Set(els)].filter(hasInlineStyle);
     if (targets.length === 0) return;
@@ -166,9 +180,10 @@ export function createEditStore(): EditStore {
 
     if (reuse && reuse.members.size === targets.length) {
       reuse.value = value;
+      reuse.tag = tag;
     } else {
       const id = ++nextGroup;
-      const group: Group = { property, value, members: new Set() };
+      const group: Group = { property, value, tag, members: new Set() };
       groups.set(id, group);
       for (const el of targets) {
         let props = edits.get(el);
@@ -194,9 +209,55 @@ export function createEditStore(): EditStore {
     emit();
   };
 
+  const beginPreview = (property: string) => {
+    if (preview) return;
+    const entries = new Map<Element, Entry>();
+    for (const [el, props] of edits) {
+      const entry = props.get(property);
+      if (entry) entries.set(el, { ...entry });
+    }
+    const saved = new Map<number, Group>();
+    for (const [id, g] of groups) {
+      if (g.property === property) saved.set(id, { ...g, members: new Set(g.members) });
+    }
+    preview = { property, entries, groups: saved };
+  };
+
+  const cancelPreview = () => {
+    const snap = preview;
+    preview = null;
+    if (!snap) return;
+    const { property } = snap;
+    for (const [el, props] of [...edits]) {
+      const entry = props.get(property);
+      if (!entry || snap.entries.has(el)) continue;
+      if (!suspended) restoreOne(el, property, entry);
+      props.delete(property);
+      if (props.size === 0) edits.delete(el);
+    }
+    for (const [id, g] of [...groups]) if (g.property === property) groups.delete(id);
+    for (const [id, g] of snap.groups) groups.set(id, g);
+    for (const [el, entry] of snap.entries) {
+      let props = edits.get(el);
+      if (!props) {
+        props = new Map();
+        edits.set(el, props);
+      }
+      props.set(property, entry);
+      const group = groups.get(entry.group);
+      if (group && !suspended) writeOne(el, property, group.value);
+    }
+    emit();
+  };
+
   return {
-    apply: (el, property, value) => applyTo([el], property, value),
+    apply: (el, property, value, tag) => applyTo([el], property, value, tag),
     applyTo,
+    beginPreview,
+    cancelPreview,
+    commitPreview: () => {
+      preview = null;
+    },
     reset: (el) => dropAll(groupsOf(el)),
     resetProps: (el, properties) => dropAll(groupsOf(el, properties)),
     resetEdit: (id) => dropAll([id]),
@@ -221,7 +282,7 @@ export function createEditStore(): EditStore {
         .flatMap(([id, g]) => {
           const [element] = g.members;
           return element
-            ? [{ id, property: g.property, value: g.value, count: g.members.size, element }]
+            ? [{ id, property: g.property, value: g.value, count: g.members.size, element, tag: g.tag }]
             : [];
         }),
     setSuspended(on) {

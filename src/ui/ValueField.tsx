@@ -30,7 +30,8 @@ export function ValueField({
   const [draft, setDraft] = useState<string | null>(null);
   // Mirrors draft synchronously so blur right after Escape sees the cleared value.
   const liveDraft = useRef<string | null>(null);
-  const scrub = useRef<{ x: number; start: number } | null>(null);
+  // last: the value written by the previous scrub step; unchanged steps are skipped.
+  const scrub = useRef<{ x: number; start: number; last: string | null } | null>(null);
 
   const commit = (value: string | null) => {
     if (value !== null && !disabled) onCommit(value);
@@ -67,12 +68,15 @@ export function ValueField({
           if (disabled || !isTrusted(e.nativeEvent)) return;
           e.preventDefault();
           e.currentTarget.setPointerCapture?.(e.pointerId);
-          scrub.current = { x: e.clientX, start: number };
+          scrub.current = { x: e.clientX, start: number, last: toValue(number) };
         }}
         onPointerMove={(e) => {
           const s = scrub.current;
           if (!s || !isTrusted(e.nativeEvent)) return;
-          commit(toValue(Math.round((s.start + Math.round(e.clientX - s.x) * step) * 1000) / 1000));
+          const next = toValue(Math.round((s.start + Math.round(e.clientX - s.x) * step) * 1000) / 1000);
+          if (next === s.last) return;
+          s.last = next;
+          commit(next);
         }}
         onPointerUp={() => {
           scrub.current = null;

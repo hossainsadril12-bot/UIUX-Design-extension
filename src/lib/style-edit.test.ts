@@ -318,3 +318,63 @@ describe('suspend (Before / After)', () => {
     expect(store.editedCount()).toBe(0);
   });
 });
+
+describe('preview (begin / cancel)', () => {
+  const setup = () => {
+    document.body.innerHTML = '<p id="a"></p><p id="b"></p><p id="c"></p>';
+    const [a, b, c] = ['a', 'b', 'c'].map((id) => document.getElementById(id)!) as [HTMLElement, HTMLElement, HTMLElement];
+    return { store: createEditStore(), a, b, c };
+  };
+
+  it('restores an element edit after a same-style hover (scenario A)', () => {
+    const { store, a, b, c } = setup();
+    store.apply(a, 'font-family', '"Inter", sans-serif');
+    store.beginPreview('font-family');
+    store.applyTo([a, b, c], 'font-family', '"Lora", serif');
+    store.applyTo([a, b, c], 'font-family', '"Roboto", sans-serif');
+    store.cancelPreview();
+    expect(store.changes(a)).toEqual({ 'font-family': '"Inter", sans-serif' });
+    expect(a.style.getPropertyValue('font-family')).toBe('Inter, sans-serif');
+    expect(store.isEdited(b)).toBe(false);
+    expect(b.style.getPropertyValue('font-family')).toBe('');
+    expect(store.list()).toEqual([expect.objectContaining({ property: 'font-family', count: 1 })]);
+  });
+
+  it('keeps a group whole after a this-element hover (scenario B)', () => {
+    const { store, a, b, c } = setup();
+    store.applyTo([a, b], 'font-family', '"Inter", sans-serif');
+    store.apply(c, 'font-family', '"Mono", monospace');
+    store.beginPreview('font-family');
+    store.applyTo([a], 'font-family', '"Lora", serif');
+    store.applyTo([a, b, c], 'font-family', '"Lora", serif');
+    store.cancelPreview();
+    const list = store.list();
+    expect(list).toHaveLength(2);
+    expect(list[0]).toEqual(expect.objectContaining({ value: '"Inter", sans-serif', count: 2 }));
+    expect(list[1]).toEqual(expect.objectContaining({ value: '"Mono", monospace', count: 1 }));
+    expect(b.style.getPropertyValue('font-family')).toBe('Inter, sans-serif');
+    expect(c.style.getPropertyValue('font-family')).toBe('Mono, monospace');
+    // Reset on one element still resets the whole group.
+    store.resetProps(a, ['font-family']);
+    expect(store.isEdited(b)).toBe(false);
+  });
+
+  it('commit keeps the previewed value; cancel without begin is a no-op', () => {
+    const { store, a } = setup();
+    store.cancelPreview();
+    store.beginPreview('font-family');
+    store.apply(a, 'font-family', '"Lora", serif');
+    store.commitPreview();
+    store.cancelPreview();
+    expect(store.changes(a)).toEqual({ 'font-family': '"Lora", serif' });
+  });
+
+  it('carries a source tag to the edit list', () => {
+    const { store, a, b } = setup();
+    store.apply(a, 'font-family', '"Roboto", sans-serif', 'google');
+    store.apply(b, 'font-family', '"Roboto", sans-serif');
+    expect(store.list().map((s) => s.tag)).toEqual(['google', undefined]);
+    store.apply(a, 'font-family', '"Roboto", sans-serif');
+    expect(store.list().map((s) => s.tag)).toEqual([undefined, undefined]);
+  });
+});

@@ -70,6 +70,19 @@ describe('ValueField', () => {
     expect(onCommit).toHaveBeenCalledTimes(1);
   });
 
+  it('skips scrub moves that do not change the value (M6)', () => {
+    renderIt({ step: 0.1, toValue: (n) => `${Math.round(n)}px` });
+    const label = screen.getByText('Size');
+    fireEvent.pointerDown(label, { clientX: 100, pointerId: 1 });
+    fireEvent.pointerMove(label, { clientX: 100, pointerId: 1 });
+    fireEvent.pointerMove(label, { clientX: 102, pointerId: 1 });
+    expect(onCommit).not.toHaveBeenCalled();
+    fireEvent.pointerMove(label, { clientX: 110, pointerId: 1 });
+    fireEvent.pointerMove(label, { clientX: 111, pointerId: 1 });
+    expect(onCommit).toHaveBeenCalledTimes(1);
+    expect(onCommit).toHaveBeenLastCalledWith('17px');
+  });
+
   it('ignores an untrusted scrub and everything when disabled', () => {
     vi.mocked(isTrusted).mockReturnValue(false);
     renderIt();

@@ -63,7 +63,8 @@ describe('ColorDrawer', () => {
 
   it('background with same style matches tag and classes', () => {
     renderIt('background');
-    fireEvent.click(screen.getByRole('button', { name: /Same style · 2/ }));
+    fireEvent.click(screen.getByRole('button', { name: /^Same style/ }));
+    expect(screen.getByRole('button', { name: /Same style · 2/ })).toBeTruthy();
     type('#000000');
     expect(b.style.getPropertyValue('background-color')).toBe('#000000');
   });
@@ -121,5 +122,28 @@ describe('ColorDrawer locked (Before shown)', () => {
     rerender(drawer('text', true));
     unmount();
     expect(edits.editedCount()).toBe(0);
+  });
+});
+
+describe('ColorDrawer transparent background (I1)', () => {
+  it('starts the picker opaque, so the first drag writes an opaque colour', () => {
+    document.body.innerHTML = '<div id="t">T</div>';
+    a = document.getElementById('t')!;
+    renderIt('background');
+    expect((screen.getByLabelText('Alpha') as HTMLInputElement).value).toBe('100');
+    fireEvent.change(screen.getByLabelText('Hue'), { target: { value: '120' } });
+    const written = edits.changes(a)['background-color'];
+    expect(written).toMatch(/^#[0-9a-f]{6}$/);
+  });
+
+  it('keeps alpha 0 once the user sets it on an edited background', () => {
+    document.body.innerHTML = '<div id="t">T</div>';
+    a = document.getElementById('t')!;
+    const { rerender } = renderIt('background');
+    fireEvent.change(screen.getByLabelText('Hue'), { target: { value: '120' } });
+    fireEvent.change(screen.getByLabelText('Alpha'), { target: { value: '0' } });
+    rerender(<ColorDrawer element={a} role="background" host={null} edits={edits} editVersion={edits.version()} locked={false} onClose={() => {}} />);
+    expect((screen.getByLabelText('Alpha') as HTMLInputElement).value).toBe('0');
+    expect(edits.changes(a)['background-color']).toMatch(/^#[0-9a-f]{6}00$/);
   });
 });
