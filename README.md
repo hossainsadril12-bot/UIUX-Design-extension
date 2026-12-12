@@ -58,14 +58,14 @@ Phase 2 page: open `http://localhost:4321/measure` with the same server.
 
 ## Live edit (Phase 4a)
 
-Select an element, then click ✎ on a Typography row (font, size, weight, line height, letter spacing) or a Colors row (text, background, border). An edit drawer opens beside the panel.
+Select an element. In the Typography section, edit Size, Weight, Line height and Letter spacing right in their boxes; click the Font box to open the font list in a drawer beside the panel. In the Colors section, click a colour's swatch (text, background, border) to open the colour drawer. Click a colour's value box to copy it in the format picked on the Colors header (HEX, RGB, HSL or OKLCH; the panel remembers your choice).
 
 - The page updates live. Type a value, press ↑/↓ (±1, Shift ±10; letter spacing ±0.1), or drag a field's label to scrub.
 - Line height: a number below 5 is unitless (`1.5`); 5 or more, `px` or `rem` is px; `normal` works too. Letter spacing takes px or em.
 - Font: search fonts on this page, 300 popular Google Fonts, or type a local font name. In Chrome, "Show local fonts" lists installed fonts (Chrome asks once per site). Hovering a font previews it. Hovering or picking a row from the Google Fonts list adds one stylesheet from `fonts.googleapis.com` to the page (sent with no referrer). Page fonts and local fonts never load anything, even when their name matches a Google font.
 - Weight: ● marks weights the font really has; other weights are faked by the browser.
 - Text color works on any element with visible text, including text inside child elements (for example a link whose text sits in a `<span>`). Children inherit it unless they set their own color. A transparent background shows as "Background · none" and can be edited too.
-- Apply to: "This element" or "Same style". Same style means the same font, size, weight, line height and letter spacing for typography and text color, and the same tag and classes for background and border. A same-style edit is one edit: resetting it on any element resets all of them.
+- Apply to: "This element" or "Same style", on the Typography header (it also sets the font list's scope) and in the colour drawer. It starts on "This element" for each new selection. Same style means the same font, size, weight, line height and letter spacing for typography and text color, and the same tag and classes for background and border. A same-style edit is one edit: resetting it on any element resets all of them.
 - Before / After in the panel header compares the original page; hold `B` to peek. Editing is locked in Before.
 - Edits · N lists every edit with its own reset. Reset all and Copy CSS sit in the panel footer. Esc closes the drawer (or first closes an open font list or Edits list).
 - Edits are temporary: a reload removes them.
@@ -129,6 +129,8 @@ Run each item on the test page in Chrome (`npm run dev`) and again in Firefox (`
 - [ ] 41. On the `.important` box, edit padding top, then press Reset: the inline `padding-top: 4px !important` is back (check in DevTools).
 - [ ] 42. Edit two elements, close the panel (Esc ×2 or ✕), and reopen it: the edits are still on the page. Reset all restores both. A page reload also removes edits.
 - [ ] 43. Repeat 32, 36 and 41 in Firefox.
+- [ ] 44. Typography boxes: typing a size and pressing Enter, ↑/↓, and dragging the "Size" label all change the page; with "Same style · N" on the Typography header, all matches change.
+- [ ] 45. Colors: the HEX/RGB/HSL/OKLCH tabs switch every colour; the choice is kept after closing and reopening the panel; the swatch opens the colour drawer; the value box copies.
 
 ## Known limits
 
