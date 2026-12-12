@@ -53,7 +53,7 @@ npm test
 npm run compile
 ```
 
-Manual test page: `npx --yes serve test-pages -l 4321`, then open `http://localhost:4321/inspect`. The page loads Inter from Google Fonts, so it needs internet access. The extension itself makes no network requests.
+Manual test page: `npx --yes serve test-pages -l 4321`, then open `http://localhost:4321/inspect`. The page loads Inter from Google Fonts, so it needs internet access. The extension itself makes no network requests, with one exception: see Live edit below.
 Phase 2 page: open `http://localhost:4321/measure` with the same server.
 
 ## Live edit (Phase 4a)
@@ -62,11 +62,12 @@ Select an element, then click ✎ on a Typography row (font, size, weight, line 
 
 - The page updates live. Type a value, press ↑/↓ (±1, Shift ±10; letter spacing ±0.1), or drag a field's label to scrub.
 - Line height: a number below 5 is unitless (`1.5`); 5 or more, `px` or `rem` is px; `normal` works too. Letter spacing takes px or em.
-- Font: search fonts on this page, 300 popular Google Fonts, or type a local font name. In Chrome, "Show local fonts" lists installed fonts (Chrome asks once per site). Hovering a font previews it.
+- Font: search fonts on this page, 300 popular Google Fonts, or type a local font name. In Chrome, "Show local fonts" lists installed fonts (Chrome asks once per site). Hovering a font previews it. Hovering or picking a row from the Google Fonts list adds one stylesheet from `fonts.googleapis.com` to the page (sent with no referrer). Page fonts and local fonts never load anything, even when their name matches a Google font.
 - Weight: ● marks weights the font really has; other weights are faked by the browser.
+- Text color works on any element with visible text, including text inside child elements (for example a link whose text sits in a `<span>`). Children inherit it unless they set their own color. A transparent background shows as "Background · none" and can be edited too.
 - Apply to: "This element" or "Same style". Same style means the same font, size, weight, line height and letter spacing for typography and text color, and the same tag and classes for background and border. A same-style edit is one edit: resetting it on any element resets all of them.
 - Before / After in the panel header compares the original page; hold `B` to peek. Editing is locked in Before.
-- Edits · N lists every edit with its own reset. Reset all and Copy CSS sit in the panel footer. Esc closes the drawer.
+- Edits · N lists every edit with its own reset. Reset all and Copy CSS sit in the panel footer. Esc closes the drawer (or first closes an open font list or Edits list).
 - Edits are temporary: a reload removes them.
 
 The manual QA page for this phase is `test-pages/live-edit.html`.
@@ -140,4 +141,4 @@ Run each item on the test page in Chrome (`npm run dev`) and again in Firefox (`
 - A site with a strict Content Security Policy can block Google fonts; the drawer then says "Font blocked by site".
 - Chrome asks for local font permission once per site, not once for the extension.
 - Same-style edits do not reach elements the site adds later (for example with infinite scroll).
-- The drawer's eyedropper needs the EyeDropper API (Chrome). In Firefox, use the Pixel picker section and paste the value.
+- The drawer's eyedropper uses the EyeDropper in Chrome. In Firefox it uses the same screenshot pick as the Pixel picker: click the eyedropper, then click the page.
