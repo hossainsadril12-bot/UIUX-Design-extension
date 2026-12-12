@@ -56,6 +56,12 @@ export function isEditableTarget(target: EventTarget | null): boolean {
   return attr === '' || attr === 'true' || attr === 'plaintext-only';
 }
 
+/** True when the key target sits in a popover that handles Escape itself (marked data-own-escape). */
+export function ownsEscape(target: EventTarget | null): boolean {
+  if (!target || (target as Node).nodeType !== 1) return false;
+  return (target as Element).closest('[data-own-escape]') !== null;
+}
+
 export interface ExitState {
   picking: boolean;
   busy: boolean;

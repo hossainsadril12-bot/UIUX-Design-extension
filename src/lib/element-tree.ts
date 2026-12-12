@@ -15,6 +15,14 @@ export function hasDirectText(el: Element): boolean {
   );
 }
 
+/** True when the element or any descendant holds non-blank text outside script, style and similar code tags. */
+export function hasVisibleText(el: Element): boolean {
+  if (NON_VISUAL.has(el.tagName.toUpperCase())) return false;
+  return Array.from(el.childNodes).some((node) =>
+    node.nodeType === 3 ? (node.textContent ?? '').trim() !== '' : node.nodeType === 1 && hasVisibleText(node as Element),
+  );
+}
+
 function visualChildren(el: Element): Element[] {
   return Array.from(el.children).filter((child) => !NON_VISUAL.has(child.tagName.toUpperCase()));
 }
