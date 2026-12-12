@@ -12,9 +12,12 @@ afterEach(() => {
   document.body.innerHTML = '';
 });
 
+// Callbacks and settings every Details render needs; the tests here do not use them.
+const callbacks = { onEditTypography: () => {}, onEditColor: () => {}, colorFormat: 'hex' as const, onColorFormat: () => {} };
+
 describe('Details', () => {
   it('shows the hint when nothing is selected', () => {
-    render(<Details hovered={null} selected={null} onSelect={() => {}} edits={createEditStore()} editVersion={0} locked={false} onEditTypography={() => {}} onEditColor={() => {}} />);
+    render(<Details hovered={null} selected={null} onSelect={() => {}} edits={createEditStore()} editVersion={0} locked={false} {...callbacks} />);
     expect(screen.getByText('Hover an element. Click to lock it.')).toBeTruthy();
   });
 
@@ -26,7 +29,7 @@ describe('Details', () => {
     parent.appendChild(child);
     document.body.appendChild(parent);
     const onSelect = vi.fn();
-    render(<Details hovered={null} selected={child} onSelect={onSelect} edits={createEditStore()} editVersion={0} locked={false} onEditTypography={() => {}} onEditColor={() => {}} />);
+    render(<Details hovered={null} selected={child} onSelect={onSelect} edits={createEditStore()} editVersion={0} locked={false} {...callbacks} />);
     const nav = screen.getByRole('navigation', { name: 'Element path' });
     const buttons = nav.querySelectorAll('button');
     expect(buttons.length).toBeGreaterThan(1);
@@ -43,7 +46,7 @@ describe('Details', () => {
     parent.appendChild(child);
     document.body.appendChild(parent);
     const onSelect = vi.fn();
-    render(<Details hovered={null} selected={child} onSelect={onSelect} edits={createEditStore()} editVersion={0} locked={false} onEditTypography={() => {}} onEditColor={() => {}} />);
+    render(<Details hovered={null} selected={child} onSelect={onSelect} edits={createEditStore()} editVersion={0} locked={false} {...callbacks} />);
     fireEvent.wheel(screen.getByRole('navigation', { name: 'Element path' }), { deltaY: -10 });
     expect(onSelect).toHaveBeenCalledTimes(1);
   });

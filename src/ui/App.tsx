@@ -3,7 +3,8 @@ import { getChildTarget, getParentTarget } from '../lib/element-tree';
 import { exitStep, isEditableTarget, isPeekKey, keyTarget, mapKey, ownsEscape } from '../lib/keyboard';
 import type { EditStore } from '../lib/style-edit';
 import { isTrusted } from '../lib/trust';
-import { themeItem, type Theme } from '../lib/theme';
+import { isColorFormat, type ColorFormat } from '../lib/color-format';
+import { colorFormatItem, themeItem, type Theme } from '../lib/theme';
 import { Details, elementId } from './Details';
 import { ColorDrawer, type EditableColorRole } from './drawers/ColorDrawer';
 import { useSameStyle, type Scope } from './drawers/Drawer';
@@ -25,6 +26,7 @@ export interface AppProps {
 
 export function App({ host, edits, onClose }: AppProps) {
   const [theme, setTheme] = useState<Theme>('dark');
+  const [colorFormat, setColorFormat] = useState<ColorFormat>('hex');
   const [inspecting, setInspecting] = useState(true);
   const { mode, picked, start, pickColor, sampleAt, cancel, cancelPickColor } = usePixelPicker();
   const { hovered, selected, setSelected } = useInspector(host, inspecting && mode === 'idle');
@@ -89,6 +91,9 @@ export function App({ host, edits, onClose }: AppProps) {
 
   useEffect(() => {
     void themeItem.getValue().then(setTheme);
+    void colorFormatItem.getValue().then((f) => {
+      if (isColorFormat(f)) setColorFormat(f);
+    });
   }, []);
 
   useEffect(() => {
@@ -139,6 +144,11 @@ export function App({ host, edits, onClose }: AppProps) {
     window.addEventListener('keydown', onKey, true);
     return () => window.removeEventListener('keydown', onKey, true);
   }, [inspecting, measuring, host, selected, onClose, setSelected, mode, cancel, drawer]);
+
+  const changeColorFormat = (format: ColorFormat) => {
+    setColorFormat(format);
+    void colorFormatItem.setValue(format);
+  };
 
   const toggleTheme = () => {
     const next: Theme = theme === 'dark' ? 'light' : 'dark';
@@ -220,6 +230,8 @@ export function App({ host, edits, onClose }: AppProps) {
             locked={before}
             onEditTypography={(focus) => selected && setDrawer({ kind: 'typography', focus, element: selected })}
             onEditColor={(role) => selected && setDrawer({ kind: 'color', role, element: selected })}
+            colorFormat={colorFormat}
+            onColorFormat={changeColorFormat}
           />
         </Panel>
       </div>

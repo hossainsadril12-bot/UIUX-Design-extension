@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import { elementLabel, getChildTarget, getParentTarget } from '../lib/element-tree';
 import { createInspectDeps, inspectElement } from '../lib/inspect';
 import { siblingGaps, type SiblingGap } from '../lib/measure';
+import type { ColorFormat } from '../lib/color-format';
 import type { EditStore } from '../lib/style-edit';
 import type { ColorRole, InspectData } from '../lib/types';
 import type { EditableColorRole } from './drawers/ColorDrawer';
@@ -21,6 +22,8 @@ export interface DetailsProps {
   locked: boolean;
   onEditTypography: (focus: TypeProp) => void;
   onEditColor: (role: EditableColorRole) => void;
+  colorFormat: ColorFormat;
+  onColorFormat: (format: ColorFormat) => void;
 }
 
 // One id per element, so per-element UI state in LayoutSection resets on a new selection.
@@ -45,7 +48,18 @@ function editedRoles(changes: Record<string, string>): ReadonlySet<ColorRole> {
   return roles;
 }
 
-export function Details({ hovered, selected, onSelect, edits, editVersion, locked, onEditTypography, onEditColor }: DetailsProps) {
+export function Details({
+  hovered,
+  selected,
+  onSelect,
+  edits,
+  editVersion,
+  locked,
+  onEditTypography,
+  onEditColor,
+  colorFormat,
+  onColorFormat,
+}: DetailsProps) {
   const result = useMemo<Result>(() => {
     if (!selected || !selected.isConnected) return null;
     try {
@@ -85,6 +99,8 @@ export function Details({ hovered, selected, onSelect, edits, editVersion, locke
       <Breadcrumb crumbs={data.crumbs} onSelect={onSelect} onWheelStep={step} />
       <ColorSection
         colors={data.colors}
+        format={colorFormat}
+        onFormat={onColorFormat}
         onEdit={onEditColor}
         locked={locked}
         editedRoles={editedRoles(edits.changes(data.element))}

@@ -1,8 +1,16 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+const prefs = vi.hoisted(() => ({ format: 'hex' as string, saved: [] as string[] }));
 vi.mock('../lib/theme', () => ({
   themeItem: { getValue: () => Promise.resolve('dark'), setValue: () => Promise.resolve() },
+  colorFormatItem: {
+    getValue: () => Promise.resolve(prefs.format),
+    setValue: (v: string) => {
+      prefs.saved.push(v);
+      return Promise.resolve();
+    },
+  },
 }));
 
 const capture = vi.hoisted(() => ({
@@ -494,6 +502,17 @@ describe('edit drawer and Before/After', () => {
     expect((screen.getByLabelText('Edit size') as HTMLButtonElement).disabled).toBe(true);
     fireEvent.click(screen.getByRole('button', { name: 'After' }));
     expect(edits.isSuspended()).toBe(false);
+  });
+
+  it('loads the saved colour format and saves a new choice', async () => {
+    prefs.format = 'hsl';
+    document.getElementById('pageEl')!.style.color = 'rgb(10, 20, 30)';
+    await renderSelected();
+    expect(screen.getByRole('button', { name: 'HSL' }).getAttribute('aria-pressed')).toBe('true');
+    fireEvent.click(screen.getByRole('button', { name: 'RGB' }));
+    expect(prefs.saved.at(-1)).toBe('rgb');
+    expect(screen.getByRole('button', { name: 'RGB' }).getAttribute('aria-pressed')).toBe('true');
+    prefs.format = 'hex';
   });
 
   it('the typography drawer scope resets to This element on a new selection', async () => {
