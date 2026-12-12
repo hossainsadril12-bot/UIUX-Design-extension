@@ -359,14 +359,39 @@ describe('preview (begin / cancel)', () => {
     expect(store.isEdited(b)).toBe(false);
   });
 
-  it('commit keeps the previewed value; cancel without begin is a no-op', () => {
+  it('cancel without begin is a no-op', () => {
     const { store, a } = setup();
-    store.cancelPreview();
-    store.beginPreview('font-family');
     store.apply(a, 'font-family', '"Lora", serif');
-    store.commitPreview();
     store.cancelPreview();
     expect(store.changes(a)).toEqual({ 'font-family': '"Lora", serif' });
+  });
+
+  it('Reset all during a hover preview stays reset after cancel (M-A)', () => {
+    const { store, a, b } = setup();
+    store.apply(a, 'font-family', '"Inter", sans-serif');
+    store.applyTo([a, b], 'color', 'red');
+    store.beginPreview('font-family');
+    store.apply(a, 'font-family', '"Lora", serif');
+    store.resetAll();
+    store.cancelPreview();
+    expect(store.isEdited(a)).toBe(false);
+    expect(store.list()).toEqual([]);
+    expect(a.style.getPropertyValue('font-family')).toBe('');
+  });
+
+  it('a drawer Reset during a same-style hover preview stays reset after cancel (M-A)', () => {
+    const { store, a, b, c } = setup();
+    store.applyTo([a, b], 'font-family', '"Inter", sans-serif');
+    store.apply(c, 'font-family', '"Mono", monospace');
+    store.beginPreview('font-family');
+    store.applyTo([a, b], 'font-family', '"Lora", serif');
+    store.resetProps(a, ['font-family']);
+    store.cancelPreview();
+    expect(store.isEdited(a)).toBe(false);
+    expect(store.isEdited(b)).toBe(false);
+    expect(b.style.getPropertyValue('font-family')).toBe('');
+    expect(store.list()).toEqual([expect.objectContaining({ value: '"Mono", monospace', count: 1 })]);
+    expect(c.style.getPropertyValue('font-family')).toBe('Mono, monospace');
   });
 
   it('carries a source tag to the edit list', () => {

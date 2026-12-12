@@ -68,7 +68,6 @@ export interface EditStore {
   /** Snapshot every edit of `property`; cancelPreview restores it exactly (entries and groups). */
   beginPreview(property: string): void;
   cancelPreview(): void;
-  commitPreview(): void;
   reset(el: Element): void;
   resetProps(el: Element, properties: readonly string[]): void;
   resetEdit(id: number): void;
@@ -138,10 +137,23 @@ export function createEditStore(): EditStore {
     if (group.members.size === 0) groups.delete(id);
   };
 
+  // A reset during a hover preview also removes the element from the snapshot, so
+  // cancelPreview cannot bring the reset edit back.
+  const forgetInPreview = (el: Element, property: string) => {
+    if (!preview || preview.property !== property) return;
+    const saved = preview.entries.get(el);
+    if (!saved) return;
+    preview.entries.delete(el);
+    const group = preview.groups.get(saved.group);
+    group?.members.delete(el);
+    if (group && group.members.size === 0) preview.groups.delete(saved.group);
+  };
+
   const dropGroup = (id: number): boolean => {
     const group = groups.get(id);
     if (!group) return false;
     for (const el of [...group.members]) {
+      forgetInPreview(el, group.property);
       const props = edits.get(el);
       const entry = props?.get(group.property);
       if (props && entry) {
@@ -255,9 +267,6 @@ export function createEditStore(): EditStore {
     applyTo,
     beginPreview,
     cancelPreview,
-    commitPreview: () => {
-      preview = null;
-    },
     reset: (el) => dropAll(groupsOf(el)),
     resetProps: (el, properties) => dropAll(groupsOf(el, properties)),
     resetEdit: (id) => dropAll([id]),
