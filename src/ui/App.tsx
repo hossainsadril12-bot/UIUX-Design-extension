@@ -25,7 +25,7 @@ export interface AppProps {
 export function App({ host, edits, onClose }: AppProps) {
   const [theme, setTheme] = useState<Theme>('dark');
   const [inspecting, setInspecting] = useState(true);
-  const { mode, picked, start, pickColor, sampleAt, cancel } = usePixelPicker();
+  const { mode, picked, start, pickColor, sampleAt, cancel, cancelPickColor } = usePixelPicker();
   const { hovered, selected, setSelected } = useInspector(host, inspecting && mode === 'idle');
 
   const [measuring, setMeasuring] = useState(false);
@@ -161,6 +161,7 @@ export function App({ host, edits, onClose }: AppProps) {
           editVersion={editVersion}
           locked={before}
           pickColor={pickColor}
+          onPickAbort={cancelPickColor}
           onClose={() => setDrawer(null)}
         />
       )

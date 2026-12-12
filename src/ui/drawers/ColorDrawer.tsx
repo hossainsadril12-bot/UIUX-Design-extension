@@ -19,6 +19,8 @@ export interface ColorDrawerProps {
   locked: boolean;
   /** Page colour pick (EyeDropper or screenshot fallback); defaults to EyeDropper only. */
   pickColor?: () => Promise<RGBA | null>;
+  /** Cancels a pending pickColor; called when the drawer closes so the pick cannot outlive it. */
+  onPickAbort?: () => void;
   onClose: () => void;
 }
 
@@ -37,7 +39,7 @@ function propertiesFor(role: EditableColorRole, style: CSSStyleDeclaration): str
   return (withWidth.length > 0 ? withWidth : SIDES).map((s) => `border-${s}-color`);
 }
 
-export function ColorDrawer({ element, role, host, edits, editVersion, locked, pickColor, onClose }: ColorDrawerProps) {
+export function ColorDrawer({ element, role, host, edits, editVersion, locked, pickColor, onPickAbort, onClose }: ColorDrawerProps) {
   const [scope, setScope] = useState<Scope>('this');
   // Text colour on an element with its own text matches by text style; on a container whose
   // text sits in descendants (for example <a><span>) it matches by tag and classes.
@@ -72,8 +74,12 @@ export function ColorDrawer({ element, role, host, edits, editVersion, locked, p
     for (const p of properties) edits.applyTo(targets, p, colorValue(next));
   };
 
+  const abortPick = useRef(onPickAbort);
+  abortPick.current = onPickAbort;
+
   useEffect(
     () => () => {
+      abortPick.current?.();
       cancelAnimationFrame(frame.current);
       flush.current(); // do not drop the last change when Done is clicked within a frame
     },

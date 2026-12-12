@@ -547,6 +547,45 @@ describe('edit drawer and Before/After', () => {
     expect(edits.isEdited(el)).toBe(false);
   });
 
+  it('closing the drawer cancels its pending pixel pick and writes nothing (I-A)', async () => {
+    document.getElementById('pageEl')!.style.color = 'rgb(10, 20, 30)';
+    const { el, edits } = await renderSelected();
+    fireEvent.click(screen.getByLabelText('Edit text color'));
+    await act(async () => {
+      fireEvent.click(screen.getByLabelText('Pick a color from the page'));
+    });
+    expect(screen.getByLabelText('Click to sample a pixel')).toBeTruthy();
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+    });
+    expect(screen.queryByText('Edit text color')).toBeNull();
+    expect(screen.queryByLabelText('Click to sample a pixel')).toBeNull();
+    await act(async () => {
+      await new Promise((r) => requestAnimationFrame(() => r(null)));
+    });
+    expect(edits.isEdited(el)).toBe(false);
+  });
+
+  it('Esc in a drawer field during a pixel pick cancels the pick with the drawer (I-A)', async () => {
+    document.getElementById('pageEl')!.style.color = 'rgb(10, 20, 30)';
+    const { el, edits } = await renderSelected();
+    fireEvent.click(screen.getByLabelText('Edit text color'));
+    await act(async () => {
+      fireEvent.click(screen.getByLabelText('Pick a color from the page'));
+    });
+    const field = screen.getByLabelText('Color value');
+    await act(async () => {
+      fireEvent.keyDown(field, { key: 'Escape' });
+    });
+    expect(screen.queryByText('Edit text color')).toBeNull();
+    expect(screen.queryByLabelText('Click to sample a pixel')).toBeNull();
+    fireEvent.click(screen.getByLabelText('Edit background color'));
+    await act(async () => {
+      await new Promise((r) => requestAnimationFrame(() => r(null)));
+    });
+    expect(edits.isEdited(el)).toBe(false);
+  });
+
   it('closes the drawer when the selection changes', async () => {
     const { el } = await renderSelected();
     fireEvent.click(screen.getByLabelText('Edit size'));

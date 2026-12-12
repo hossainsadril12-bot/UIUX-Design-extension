@@ -24,6 +24,14 @@ export function ColorPicker({ value, swatches, disabled, onChange, onEyedropper 
   const liveDraft = useRef<string | null>(null);
   const dragging = useRef(false);
   const lastHex = useRef(toHex(value));
+  // An eyedropper result that lands after unmount (drawer closed mid-pick) is dropped.
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
 
   useEffect(() => {
     const hex = toHex(value);
@@ -185,7 +193,7 @@ export function ColorPicker({ value, swatches, disabled, onChange, onEyedropper 
               } catch {
                 picked = null;
               }
-              if (picked) emitRgba(picked);
+              if (picked && mounted.current) emitRgba(picked);
             }}
             className="h-[30px] w-[30px] rounded-md border border-neutral-200 text-neutral-600 disabled:opacity-50 dark:border-neutral-700 dark:text-neutral-300"
           >

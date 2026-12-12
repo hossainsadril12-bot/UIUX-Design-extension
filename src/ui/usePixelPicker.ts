@@ -57,5 +57,10 @@ export function usePixelPicker() {
     setMode('idle');
   }, []);
 
-  return { picked, mode, start, pickColor, sampleAt, cancel };
+  /** Cancels only a pending pickColor (its caller went away); a Pick a pixel run is left alone. */
+  const cancelPickColor = useCallback(() => {
+    if (settle(null)) setMode('idle');
+  }, []);
+
+  return { picked, mode, start, pickColor, sampleAt, cancel, cancelPickColor };
 }

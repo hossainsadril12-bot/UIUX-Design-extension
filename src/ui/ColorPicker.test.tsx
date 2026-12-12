@@ -108,6 +108,18 @@ describe('ColorPicker review fixes', () => {
     expect(onChange).not.toHaveBeenCalled();
   });
 
+  it('ignores an eyedropper result that arrives after unmount (I-A)', async () => {
+    let resolve: (c: RGBA | null) => void = () => {};
+    const pending = vi.fn(() => new Promise<RGBA | null>((r) => (resolve = r)));
+    const { unmount } = render(<ColorPicker value={RED} swatches={[]} disabled={false} onChange={onChange} onEyedropper={pending} />);
+    fireEvent.click(screen.getByLabelText('Pick a color from the page'));
+    await vi.waitFor(() => expect(pending).toHaveBeenCalled());
+    unmount();
+    resolve({ r: 1, g: 2, b: 3, a: 1 });
+    await new Promise((r) => setTimeout(r, 0));
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
   it('ignores untrusted pointer events on the square', () => {
     vi.mocked(isTrusted).mockReturnValue(false);
     render(<ColorPicker value={RED} swatches={[]} disabled={false} onChange={onChange} />);
