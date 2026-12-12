@@ -472,7 +472,7 @@ describe('edit drawer and Before/After', () => {
 
   it('opens the typography drawer from a pencil and Esc closes it first', async () => {
     await renderSelected();
-    fireEvent.click(screen.getByLabelText('Edit size'));
+    fireEvent.click(screen.getByLabelText('Edit font'));
     expect(screen.getByText('Edit typography')).toBeTruthy();
     key(document.body, 'Escape');
     expect(screen.queryByText('Edit typography')).toBeNull();
@@ -499,7 +499,7 @@ describe('edit drawer and Before/After', () => {
     edits.apply(el, 'color', '#ff0000');
     fireEvent.click(screen.getByRole('button', { name: 'Before' }));
     expect(edits.isSuspended()).toBe(true);
-    expect((screen.getByLabelText('Edit size') as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByLabelText('Edit font') as HTMLButtonElement).disabled).toBe(true);
     fireEvent.click(screen.getByRole('button', { name: 'After' }));
     expect(edits.isSuspended()).toBe(false);
   });
@@ -515,11 +515,11 @@ describe('edit drawer and Before/After', () => {
     prefs.format = 'hex';
   });
 
-  it('the typography drawer scope resets to This element on a new selection', async () => {
+  it('the typography scope resets to This element on a new selection', async () => {
     const { el } = await renderSelected();
-    fireEvent.click(screen.getByLabelText('Edit size'));
-    fireEvent.click(screen.getByRole('button', { name: /Same style/ }));
-    expect(screen.getByRole('button', { name: /Same style/ }).getAttribute('aria-pressed')).toBe('true');
+    const sectionScope = () => screen.getByRole('group', { name: 'Apply typography to' });
+    fireEvent.click(within(sectionScope()).getByRole('button', { name: /Same style/ }));
+    expect(within(sectionScope()).getByRole('button', { name: /Same style/ }).getAttribute('aria-pressed')).toBe('true');
     const other = document.createElement('p');
     other.textContent = 'Other';
     document.body.appendChild(other);
@@ -531,9 +531,29 @@ describe('edit drawer and Before/After', () => {
     act(() => {
       el.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1, clientX: 5, clientY: 5 }));
     });
-    fireEvent.click(screen.getByLabelText('Edit size'));
-    expect(screen.getByRole('button', { name: 'This element' }).getAttribute('aria-pressed')).toBe('true');
+    expect(within(sectionScope()).getByRole('button', { name: 'This element' }).getAttribute('aria-pressed')).toBe('true');
     other.remove();
+  });
+
+  it('the section scope and the font drawer scope are the same', async () => {
+    await renderSelected();
+    fireEvent.click(within(screen.getByRole('group', { name: 'Apply typography to' })).getByRole('button', { name: /Same style/ }));
+    fireEvent.click(screen.getByLabelText('Edit font'));
+    const drawerScope = screen.getByRole('group', { name: 'Apply to' });
+    expect(within(drawerScope).getByRole('button', { name: /Same style/ }).getAttribute('aria-pressed')).toBe('true');
+    fireEvent.click(within(drawerScope).getByRole('button', { name: 'This element' }));
+    expect(
+      within(screen.getByRole('group', { name: 'Apply typography to' })).getByRole('button', { name: 'This element' }).getAttribute('aria-pressed'),
+    ).toBe('true');
+  });
+
+  it('editing size in the panel box changes the page without opening a drawer', async () => {
+    const { el } = await renderSelected();
+    const size = screen.getByLabelText('Size');
+    fireEvent.change(size, { target: { value: '22' } });
+    fireEvent.keyDown(size, { key: 'Enter' });
+    expect(el.style.getPropertyValue('font-size')).toBe('22px');
+    expect(screen.queryByText('Edit typography')).toBeNull();
   });
 
   it('hides the inspect overlay while an edit drawer is open, and shows it again on close', async () => {
@@ -640,7 +660,7 @@ describe('edit drawer and Before/After', () => {
 
   it('closes the drawer when the selection changes', async () => {
     const { el } = await renderSelected();
-    fireEvent.click(screen.getByLabelText('Edit size'));
+    fireEvent.click(screen.getByLabelText('Edit font'));
     expect(screen.getByText('Edit typography')).toBeTruthy();
     const other = document.createElement('p');
     other.textContent = 'Other';
@@ -655,7 +675,7 @@ describe('edit drawer and Before/After', () => {
 
   it('never renders the open drawer for the newly selected element (M6)', async () => {
     const { el } = await renderSelected();
-    fireEvent.click(screen.getByLabelText('Edit size'));
+    fireEvent.click(screen.getByLabelText('Edit font'));
     expect(drawerElements).toContain(el);
     const other = document.createElement('p');
     other.textContent = 'Other';

@@ -13,7 +13,15 @@ afterEach(() => {
 });
 
 // Callbacks and settings every Details render needs; the tests here do not use them.
-const callbacks = { onEditTypography: () => {}, onEditColor: () => {}, colorFormat: 'hex' as const, onColorFormat: () => {} };
+const callbacks = {
+  onOpenFont: () => {},
+  onEditColor: () => {},
+  colorFormat: 'hex' as const,
+  onColorFormat: () => {},
+  typeScope: 'this' as const,
+  onTypeScope: () => {},
+  typeSame: { count: null, get: () => [] },
+};
 
 describe('Details', () => {
   it('shows the hint when nothing is selected', () => {

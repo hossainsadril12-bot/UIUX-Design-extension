@@ -6,7 +6,7 @@ import type { ColorFormat } from '../lib/color-format';
 import type { EditStore } from '../lib/style-edit';
 import type { ColorRole, InspectData } from '../lib/types';
 import type { EditableColorRole } from './drawers/ColorDrawer';
-import type { TypeProp } from './drawers/TypographyDrawer';
+import type { SameStyle, Scope } from './drawers/Drawer';
 import { Breadcrumb } from './sections/Breadcrumb';
 import { ColorSection } from './sections/ColorSection';
 import { LayoutSection } from './sections/LayoutSection';
@@ -20,7 +20,12 @@ export interface DetailsProps {
   /** Changes whenever an edit is applied or reset, so values are read again. */
   editVersion: number;
   locked: boolean;
-  onEditTypography: (focus: TypeProp) => void;
+  /** Opens the font drawer from the Font box. */
+  onOpenFont: () => void;
+  /** Typography scope, shared with the font drawer. */
+  typeScope: Scope;
+  onTypeScope: (scope: Scope) => void;
+  typeSame: SameStyle;
   onEditColor: (role: EditableColorRole) => void;
   colorFormat: ColorFormat;
   onColorFormat: (format: ColorFormat) => void;
@@ -55,7 +60,10 @@ export function Details({
   edits,
   editVersion,
   locked,
-  onEditTypography,
+  onOpenFont,
+  typeScope,
+  onTypeScope,
+  typeSame,
   onEditColor,
   colorFormat,
   onColorFormat,
@@ -108,9 +116,16 @@ export function Details({
       <TypographySection
         typography={data.typography}
         rootFontSize={data.rootFontSize}
-        onEdit={onEditTypography}
-        locked={locked}
-        isEdited={(p) => edits.isEdited(data.element, p)}
+        edit={{
+          element: data.element,
+          edits,
+          locked,
+          scope: typeScope,
+          matchCount: typeScope === 'same' ? typeSame.get().length : typeSame.count,
+          targets: () => (typeScope === 'this' ? [data.element] : typeSame.get()),
+          onScope: onTypeScope,
+          onOpenFont,
+        }}
       />
       <LayoutSection
         key={elementId(data.element)}

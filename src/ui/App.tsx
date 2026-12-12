@@ -228,7 +228,10 @@ export function App({ host, edits, onClose }: AppProps) {
             edits={edits}
             editVersion={editVersion}
             locked={before}
-            onEditTypography={(focus) => selected && setDrawer({ kind: 'typography', focus, element: selected })}
+            onOpenFont={() => selected && setDrawer({ kind: 'typography', focus: 'font-family', element: selected })}
+            typeScope={typeScope}
+            onTypeScope={setTypeScope}
+            typeSame={typeSame}
             onEditColor={(role) => selected && setDrawer({ kind: 'color', role, element: selected })}
             colorFormat={colorFormat}
             onColorFormat={changeColorFormat}
