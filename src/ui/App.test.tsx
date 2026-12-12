@@ -496,6 +496,27 @@ describe('edit drawer and Before/After', () => {
     expect(edits.isSuspended()).toBe(false);
   });
 
+  it('the typography drawer scope resets to This element on a new selection', async () => {
+    const { el } = await renderSelected();
+    fireEvent.click(screen.getByLabelText('Edit size'));
+    fireEvent.click(screen.getByRole('button', { name: /Same style/ }));
+    expect(screen.getByRole('button', { name: /Same style/ }).getAttribute('aria-pressed')).toBe('true');
+    const other = document.createElement('p');
+    other.textContent = 'Other';
+    document.body.appendChild(other);
+    document.elementFromPoint = vi.fn(() => other);
+    act(() => {
+      other.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1, clientX: 5, clientY: 5 }));
+    });
+    document.elementFromPoint = vi.fn(() => el);
+    act(() => {
+      el.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1, clientX: 5, clientY: 5 }));
+    });
+    fireEvent.click(screen.getByLabelText('Edit size'));
+    expect(screen.getByRole('button', { name: 'This element' }).getAttribute('aria-pressed')).toBe('true');
+    other.remove();
+  });
+
   it('hides the inspect overlay while an edit drawer is open, and shows it again on close', async () => {
     await renderSelected();
     const sizeLabel = () => screen.queryByText(/^\S+ × \S+$/);

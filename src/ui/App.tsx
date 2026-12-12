@@ -6,6 +6,7 @@ import { isTrusted } from '../lib/trust';
 import { themeItem, type Theme } from '../lib/theme';
 import { Details, elementId } from './Details';
 import { ColorDrawer, type EditableColorRole } from './drawers/ColorDrawer';
+import { useSameStyle, type Scope } from './drawers/Drawer';
 import { TypographyDrawer, type TypeProp } from './drawers/TypographyDrawer';
 import { Overlay } from './Overlay';
 import { Panel } from './Panel';
@@ -27,6 +28,9 @@ export function App({ host, edits, onClose }: AppProps) {
   const [inspecting, setInspecting] = useState(true);
   const { mode, picked, start, pickColor, sampleAt, cancel, cancelPickColor } = usePixelPicker();
   const { hovered, selected, setSelected } = useInspector(host, inspecting && mode === 'idle');
+  // Typography scope is shared by the Typography section and the font drawer.
+  const [typeScope, setTypeScope] = useState<Scope>('this');
+  const typeSame = useSameStyle(selected, 'text', host);
 
   const [measuring, setMeasuring] = useState(false);
   const [altHeld, setAltHeld] = useState(false);
@@ -73,6 +77,10 @@ export function App({ host, edits, onClose }: AppProps) {
   useEffect(() => {
     setDrawer(null);
   }, [selected, inspecting]);
+
+  useEffect(() => {
+    setTypeScope('this');
+  }, [selected]);
 
   useEffect(() => () => edits.setSuspended(false), [edits]);
 
@@ -149,6 +157,9 @@ export function App({ host, edits, onClose }: AppProps) {
           editVersion={editVersion}
           locked={before}
           focus={drawer.focus}
+          scope={typeScope}
+          onScope={setTypeScope}
+          same={typeSame}
           onClose={() => setDrawer(null)}
         />
       ) : (

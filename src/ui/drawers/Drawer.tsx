@@ -25,9 +25,10 @@ export interface SameStyle {
 }
 
 /** Lazy same-style matches: no scan during render; the count is filled in after paint. */
-export function useSameStyle(element: Element, kind: MatchKind, host: Element | null): SameStyle {
+export function useSameStyle(element: Element | null, kind: MatchKind, host: Element | null): SameStyle {
   const cache = useRef<{ element: Element; kind: MatchKind; host: Element | null; list: Element[] } | null>(null);
   const get = useCallback(() => {
+    if (!element) return [];
     const c = cache.current;
     if (c && c.element === element && c.kind === kind && c.host === host) return c.list;
     const view = element.ownerDocument.defaultView ?? window;
@@ -38,9 +39,10 @@ export function useSameStyle(element: Element, kind: MatchKind, host: Element | 
   const [count, setCount] = useState<number | null>(null);
   useEffect(() => {
     setCount(null);
+    if (!element) return;
     const timer = setTimeout(() => setCount(get().length), 0);
     return () => clearTimeout(timer);
-  }, [get]);
+  }, [get, element]);
   return { count, get };
 }
 

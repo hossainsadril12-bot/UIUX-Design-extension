@@ -1,4 +1,5 @@
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, renderHook, screen } from '@testing-library/react';
+import { useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 
 vi.mock('../../lib/trust', () => ({ isTrusted: vi.fn(() => true) }));
@@ -17,7 +18,28 @@ import { googleFontStatus } from '../../lib/font-status';
 import { findSameStyle } from '../../lib/match';
 import { familiesInEdits, syncFontLinks } from '../../lib/google-fonts';
 import { createEditStore, type EditStore } from '../../lib/style-edit';
-import { TypographyDrawer } from './TypographyDrawer';
+import { useSameStyle, type Scope } from './Drawer';
+import { TypographyDrawer, type TypographyDrawerProps } from './TypographyDrawer';
+
+// The scope and same-style matches now live in App; this harness plays App's part.
+function Harness(
+  props: Omit<TypographyDrawerProps, 'scope' | 'onScope' | 'same'> & { initial?: Scope; onScopeSpy?: (s: Scope) => void },
+) {
+  const { initial, onScopeSpy, ...rest } = props;
+  const [scope, setScope] = useState<Scope>(initial ?? 'this');
+  const same = useSameStyle(rest.element, 'text', rest.host);
+  return (
+    <TypographyDrawer
+      {...rest}
+      scope={scope}
+      onScope={(s) => {
+        onScopeSpy?.(s);
+        setScope(s);
+      }}
+      same={same}
+    />
+  );
+}
 
 let edits: EditStore;
 let a: HTMLElement;
@@ -39,7 +61,7 @@ afterEach(() => {
 
 const renderIt = (locked = false) =>
   render(
-    <TypographyDrawer element={a} host={null} edits={edits} editVersion={edits.version()} locked={locked} focus="font-size" onClose={onClose} />,
+    <Harness element={a} host={null} edits={edits} editVersion={edits.version()} locked={locked} focus="font-size" onClose={onClose} />,
   );
 
 describe('TypographyDrawer', () => {
@@ -119,7 +141,7 @@ describe('TypographyDrawer', () => {
 
 describe('TypographyDrawer locked (Before shown)', () => {
   const drawer = (locked: boolean) => (
-    <TypographyDrawer element={a} host={null} edits={edits} editVersion={edits.version()} locked={locked} focus="font-size" onClose={onClose} />
+    <Harness element={a} host={null} edits={edits} editVersion={edits.version()} locked={locked} focus="font-size" onClose={onClose} />
   );
 
   it('writes nothing when change and commit events are fired on disabled controls', () => {
@@ -282,7 +304,7 @@ describe('TypographyDrawer Google font links (I2)', () => {
 
 describe('TypographyDrawer focus, weight and Escape', () => {
   it('focuses the Font family trigger when opened from the font pencil (M1)', () => {
-    render(<TypographyDrawer element={a} host={null} edits={edits} editVersion={0} locked={false} focus="font-family" onClose={onClose} />);
+    render(<Harness element={a} host={null} edits={edits} editVersion={0} locked={false} focus="font-family" onClose={onClose} />);
     expect(document.activeElement).toBe(screen.getByLabelText('Font family'));
   });
 
@@ -332,5 +354,25 @@ describe('TypographyDrawer lazy same-style scan (M6)', () => {
     expect(screen.getByRole('button', { name: /Same style · 2/ })).toBeTruthy();
     fireEvent.keyDown(screen.getByLabelText('Size'), { key: 'ArrowUp' });
     expect(b.style.getPropertyValue('font-size')).toBe('41px');
+  });
+});
+
+describe('TypographyDrawer controlled scope', () => {
+  it('uses the scope it is given and reports scope changes', () => {
+    const spy = vi.fn();
+    render(
+      <Harness element={a} host={null} edits={edits} editVersion={0} locked={false} focus="font-size" onClose={onClose} initial="same" onScopeSpy={spy} />,
+    );
+    expect(screen.getByRole('button', { name: /Same style/ }).getAttribute('aria-pressed')).toBe('true');
+    fireEvent.click(screen.getByRole('button', { name: 'This element' }));
+    expect(spy).toHaveBeenCalledWith('this');
+  });
+
+  it('useSameStyle with no element scans nothing', () => {
+    vi.mocked(findSameStyle).mockClear();
+    const { result } = renderHook(() => useSameStyle(null, 'text', null));
+    expect(result.current.count).toBeNull();
+    expect(result.current.get()).toEqual([]);
+    expect(findSameStyle).not.toHaveBeenCalled();
   });
 });
