@@ -1,15 +1,20 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { getChildTarget, getParentTarget } from '../lib/element-tree';
-import { exitStep, isEditableTarget, keyTarget, mapKey } from '../lib/keyboard';
+import { exitStep, isEditableTarget, isPeekKey, keyTarget, mapKey, ownsEscape } from '../lib/keyboard';
 import type { EditStore } from '../lib/style-edit';
 import { isTrusted } from '../lib/trust';
 import { themeItem, type Theme } from '../lib/theme';
-import { Details } from './Details';
+import { Details, elementId } from './Details';
+import { ColorDrawer, type EditableColorRole } from './drawers/ColorDrawer';
+import { TypographyDrawer, type TypeProp } from './drawers/TypographyDrawer';
 import { Overlay } from './Overlay';
 import { Panel } from './Panel';
+import { PanelFooter } from './PanelFooter';
 import { PickerSection } from './sections/PickerSection';
 import { useInspector } from './useInspector';
 import { usePixelPicker } from './usePixelPicker';
+
+export type DrawerTarget = { kind: 'typography'; focus: TypeProp } | { kind: 'color'; role: EditableColorRole };
 
 export interface AppProps {
   host: HTMLElement;
@@ -20,11 +25,17 @@ export interface AppProps {
 export function App({ host, edits, onClose }: AppProps) {
   const [theme, setTheme] = useState<Theme>('dark');
   const [inspecting, setInspecting] = useState(true);
-  const { mode, picked, start, sampleAt, cancel } = usePixelPicker();
+  const { mode, picked, start, pickColor, sampleAt, cancel, cancelPickColor } = usePixelPicker();
   const { hovered, selected, setSelected } = useInspector(host, inspecting && mode === 'idle');
 
   const [measuring, setMeasuring] = useState(false);
   const [altHeld, setAltHeld] = useState(false);
+  const [peek, setPeek] = useState(false);
+  const [beforeToggle, setBeforeToggle] = useState(false);
+  // The drawer remembers the element it was opened for and renders only while that element
+  // is still selected, so a selection change never mounts it for the new element.
+  const [drawer, setDrawer] = useState<(DrawerTarget & { element: Element }) | null>(null);
+  const before = beforeToggle || peek;
   const rootRef = useRef<HTMLDivElement>(null);
   const editVersion = useSyncExternalStore(edits.subscribe, edits.version);
 
@@ -37,9 +48,14 @@ export function App({ host, edits, onClose }: AppProps) {
       if (e.key === 'Alt' && isTrusted(e)) setAltHeld(true);
     };
     const up = (e: KeyboardEvent) => {
-      if (e.key === 'Alt' && isTrusted(e)) setAltHeld(false);
+      if (!isTrusted(e)) return;
+      if (e.key === 'Alt') setAltHeld(false);
+      if (isPeekKey(e.key)) setPeek(false);
     };
-    const blur = () => setAltHeld(false);
+    const blur = () => {
+      setAltHeld(false);
+      setPeek(false);
+    };
     window.addEventListener('keydown', down, true);
     window.addEventListener('keyup', up, true);
     window.addEventListener('blur', blur);
@@ -49,6 +65,16 @@ export function App({ host, edits, onClose }: AppProps) {
       window.removeEventListener('blur', blur);
     };
   }, []);
+
+  useEffect(() => {
+    edits.setSuspended(before);
+  }, [edits, before]);
+
+  useEffect(() => {
+    setDrawer(null);
+  }, [selected, inspecting]);
+
+  useEffect(() => () => edits.setSuspended(false), [edits]);
 
   const measureTo =
     selected && hovered && hovered !== selected && (measuring || altHeld) ? hovered : null;
@@ -60,15 +86,16 @@ export function App({ host, edits, onClose }: AppProps) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (!isTrusted(e)) return;
+      const target = keyTarget(e.composedPath(), e.target, host, rootRef.current?.getRootNode() ?? null);
+      // An open popover (font list, edits list) closes itself on Escape.
+      if (e.key === 'Escape' && ownsEscape(target)) return;
       const action = mapKey(
         {
           key: e.key,
           altKey: e.altKey,
           ctrlKey: e.ctrlKey,
           metaKey: e.metaKey,
-          targetIsEditable: isEditableTarget(
-            keyTarget(e.composedPath(), e.target, host, rootRef.current?.getRootNode() ?? null),
-          ),
+          targetIsEditable: isEditableTarget(target),
         },
         { inspecting, hasSelection: selected !== null },
       );
@@ -79,15 +106,19 @@ export function App({ host, edits, onClose }: AppProps) {
         const step = exitStep({
           picking: mode === 'awaiting-click',
           busy: mode === 'capturing',
+          drawerOpen: drawer !== null && drawer.element === selected,
           measuring,
           inspecting,
         });
         if (step === 'cancel-pick') cancel();
+        else if (step === 'close-drawer') setDrawer(null);
         else if (step === 'exit-measure') setMeasuring(false);
         else if (step === 'exit-inspect') setInspecting(false);
         else if (step === 'close') onClose();
       } else if (mode !== 'idle') {
         return;
+      } else if (action === 'peek-before') {
+        setPeek(true);
       } else if (action === 'toggle-inspect') {
         setInspecting((v) => !v);
       } else if (action === 'toggle-measure') {
@@ -99,13 +130,42 @@ export function App({ host, edits, onClose }: AppProps) {
     };
     window.addEventListener('keydown', onKey, true);
     return () => window.removeEventListener('keydown', onKey, true);
-  }, [inspecting, measuring, host, selected, onClose, setSelected, mode, cancel]);
+  }, [inspecting, measuring, host, selected, onClose, setSelected, mode, cancel, drawer]);
 
   const toggleTheme = () => {
     const next: Theme = theme === 'dark' ? 'light' : 'dark';
     setTheme(next);
     void themeItem.setValue(next);
   };
+
+  const drawerNode =
+    selected && drawer && drawer.element === selected ? (
+      drawer.kind === 'typography' ? (
+        <TypographyDrawer
+          key={`t:${drawer.focus}:${elementId(selected)}`}
+          element={selected}
+          host={host}
+          edits={edits}
+          editVersion={editVersion}
+          locked={before}
+          focus={drawer.focus}
+          onClose={() => setDrawer(null)}
+        />
+      ) : (
+        <ColorDrawer
+          key={`c:${drawer.role}:${elementId(selected)}`}
+          element={selected}
+          role={drawer.role}
+          host={host}
+          edits={edits}
+          editVersion={editVersion}
+          locked={before}
+          pickColor={pickColor}
+          onPickAbort={cancelPickColor}
+          onClose={() => setDrawer(null)}
+        />
+      )
+    ) : null;
 
   return (
     <div
@@ -114,7 +174,10 @@ export function App({ host, edits, onClose }: AppProps) {
       style={{ visibility: mode === 'capturing' ? 'hidden' : undefined }}
     >
       <div className="pointer-events-none fixed inset-0 z-[2147483647]">
-        <Overlay hovered={hovered} selected={selected} measureTo={measureTo} editVersion={editVersion} />
+        {/* While an edit drawer is open, hide the inspect overlay so the real edit is visible. */}
+        {drawerNode === null && (
+          <Overlay hovered={hovered} selected={selected} measureTo={measureTo} editVersion={editVersion} />
+        )}
         {mode === 'awaiting-click' && (
           <div
             aria-label="Click to sample a pixel"
@@ -129,8 +192,12 @@ export function App({ host, edits, onClose }: AppProps) {
           onToggleTheme={toggleTheme}
           inspecting={inspecting}
           measuring={measuring}
+          before={before}
           onToggleInspect={() => setInspecting((v) => !v)}
+          onToggleBefore={() => setBeforeToggle((v) => !v)}
           onClose={onClose}
+          footer={<PanelFooter edits={edits} selected={selected} locked={before} />}
+          drawer={drawerNode}
         >
           <PickerSection picked={picked} mode={mode} onPick={() => void start()} />
           <Details
@@ -139,6 +206,9 @@ export function App({ host, edits, onClose }: AppProps) {
             onSelect={setSelected}
             edits={edits}
             editVersion={editVersion}
+            locked={before}
+            onEditTypography={(focus) => selected && setDrawer({ kind: 'typography', focus, element: selected })}
+            onEditColor={(role) => selected && setDrawer({ kind: 'color', role, element: selected })}
           />
         </Panel>
       </div>

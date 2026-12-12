@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { extractColorTokens, formatColor, parseCssColor } from './color';
+import { extractColorTokens, formatAs, formatColor, hsvToRgb, parseCssColor, rgbToHsv } from './color';
 
 describe('parseCssColor', () => {
   it('parses hex forms', () => {
@@ -77,5 +77,30 @@ describe('extractColorTokens', () => {
 
   it('returns an empty list for none', () => {
     expect(extractColorTokens('none')).toEqual([]);
+  });
+});
+
+describe('hsv', () => {
+  it('round-trips primary and gray colors', () => {
+    for (const c of [
+      { r: 255, g: 0, b: 0, a: 1 },
+      { r: 0, g: 128, b: 255, a: 0.5 },
+      { r: 128, g: 128, b: 128, a: 1 },
+      { r: 225, g: 29, b: 72, a: 1 },
+    ]) {
+      expect(hsvToRgb(rgbToHsv(c))).toEqual(c);
+    }
+  });
+  it('reads hue, saturation and value', () => {
+    expect(rgbToHsv({ r: 255, g: 0, b: 0, a: 1 })).toEqual({ h: 0, s: 1, v: 1, a: 1 });
+    expect(rgbToHsv({ r: 0, g: 0, b: 0, a: 1 })).toEqual({ h: 0, s: 0, v: 0, a: 1 });
+    expect(hsvToRgb({ h: 120, s: 1, v: 1, a: 1 })).toEqual({ r: 0, g: 255, b: 0, a: 1 });
+  });
+  it('formats in each format', () => {
+    const c = { r: 225, g: 29, b: 72, a: 1 };
+    expect(formatAs(c, 'hex')).toBe('#e11d48');
+    expect(formatAs(c, 'rgb')).toBe('rgb(225 29 72)');
+    expect(formatAs(c, 'hsl')).toMatch(/^hsl\(/);
+    expect(formatAs(c, 'oklch')).toMatch(/^oklch\(/);
   });
 });

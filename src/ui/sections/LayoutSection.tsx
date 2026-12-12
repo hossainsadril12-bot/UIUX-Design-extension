@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { copyText } from '../../lib/clipboard';
 import { SIDE_ORDER, type Side, type SiblingGap } from '../../lib/measure';
-import { buildCss, type EditStore, type SpacingProp } from '../../lib/style-edit';
+import { buildCss, SPACING_PROPS, type EditStore, type SpacingProp } from '../../lib/style-edit';
 import type { BoxModel, LayoutInfo } from '../../lib/types';
 import { edgesShorthand, formatNumber, formatPx, pxToRem } from '../../lib/units';
 import { CopyValue } from '../CopyValue';
@@ -15,6 +15,7 @@ export interface LayoutSectionProps {
   rootFontSize: number;
   gaps: SiblingGap[];
   edits: EditStore;
+  disabled?: boolean;
 }
 
 const ARROW: Record<Side, string> = { top: '↑', bottom: '↓', right: '→', left: '←' };
@@ -28,7 +29,7 @@ function Label({ children }: { children: ReactNode }) {
   return <div className="mb-1.5 text-[11px] text-neutral-500 dark:text-neutral-400">{children}</div>;
 }
 
-export function LayoutSection({ element, box, layout, rootFontSize, gaps, edits }: LayoutSectionProps) {
+export function LayoutSection({ element, box, layout, rootFontSize, gaps, edits, disabled }: LayoutSectionProps) {
   const [eachSide, setEachSide] = useState(false);
   const { padding, margin, border } = box;
   const differ = padding.left !== padding.right || padding.top !== padding.bottom;
@@ -47,11 +48,16 @@ export function LayoutSection({ element, box, layout, rootFontSize, gaps, edits 
       rootFontSize={rootFontSize}
       prefix={prefix}
       onCommit={commit(writes)}
+      disabled={disabled}
     />
   );
 
   const view = element.ownerDocument.defaultView ?? window;
-  const css = buildCss(edits.changes(element), (p) => view.getComputedStyle(element).getPropertyValue(p));
+  const spacingChanges = Object.fromEntries(
+    Object.entries(edits.changes(element)).filter(([p]) => (SPACING_PROPS as readonly string[]).includes(p)),
+  );
+  const css = buildCss(spacingChanges, (p) => view.getComputedStyle(element).getPropertyValue(p));
+  const spacingEdited = SPACING_PROPS.some((p) => edits.isEdited(element, p));
   const bySide = new Map(gaps.map((g) => [g.side, g]));
   const hasBorder = EDGE_SIDES.some((s) => border[s] > 0);
 
@@ -80,7 +86,7 @@ export function LayoutSection({ element, box, layout, rootFontSize, gaps, edits 
             aria-label="Edit each side"
             aria-pressed={fourPadding}
             title={differ ? 'Sides differ' : 'Edit each side'}
-            disabled={differ}
+            disabled={differ || disabled}
             onClick={() => setEachSide((v) => !v)}
             className="h-[30px] w-[30px] flex-none rounded-md border border-neutral-200 text-neutral-500 disabled:opacity-40 dark:border-neutral-700"
           >
@@ -147,19 +153,13 @@ export function LayoutSection({ element, box, layout, rootFontSize, gaps, edits 
         </pre>
       )}
       <div className="flex gap-2">
-        <button type="button" className={footerButton} disabled={!edits.isEdited(element)} onClick={() => edits.reset(element)}>
-          Reset
-        </button>
-        <button type="button" className={footerButton} disabled={edits.editedCount() === 0} onClick={() => edits.resetAll()}>
-          Reset all
-        </button>
         <button
           type="button"
-          disabled={!css}
-          onClick={() => void copyText(css)}
-          className="h-9 flex-[1.4] rounded-md bg-neutral-900 font-medium text-white disabled:opacity-40 dark:bg-neutral-100 dark:text-neutral-900"
+          className={footerButton}
+          disabled={disabled || !spacingEdited}
+          onClick={() => edits.resetProps(element, SPACING_PROPS)}
         >
-          Copy CSS
+          Reset
         </button>
       </div>
     </Section>

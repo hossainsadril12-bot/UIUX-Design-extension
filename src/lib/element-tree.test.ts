@@ -5,6 +5,7 @@ import {
   getChildTarget,
   getParentTarget,
   hasDirectText,
+  hasVisibleText,
   isInvisibleWrapper,
 } from './element-tree';
 import { fakeStyle } from './test-utils';
@@ -78,5 +79,10 @@ describe('labels and text', () => {
   it('detects direct text', () => {
     expect(hasDirectText(make('<p>Hello</p>'))).toBe(true);
     expect(hasDirectText(make('<p>  <b>x</b> </p>'))).toBe(false);
+  });
+  it('detects visible text in descendants, ignoring code and blank text (M8)', () => {
+    expect(hasVisibleText(make('<a><span>Go</span></a>'))).toBe(true);
+    expect(hasVisibleText(make('<p>Hello</p>'))).toBe(true);
+    expect(hasVisibleText(make('<div> <span> </span><script>x()</script><style>p{}</style></div>'))).toBe(false);
   });
 });

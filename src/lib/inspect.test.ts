@@ -47,9 +47,24 @@ describe('inspectElement', () => {
     expect(t.contrast.approximate).toBe(false);
   });
 
-  it('has no typography and no text color for an element without direct text', () => {
-    const data = inspectElement(document.getElementById('card')!, deps());
+  it('has no typography for an element without direct text, but a text color for descendant text (M8)', () => {
+    const card = document.getElementById('card')!;
+    card.style.color = 'rgb(0, 128, 0)';
+    const data = inspectElement(card, deps());
     expect(data.typography).toBeNull();
-    expect(data.colors.map((c) => `${c.role}:${c.formats.hex}`)).toEqual(['background:#0000ff']);
+    expect(data.colors.map((c) => `${c.role}:${c.formats.hex}`)).toEqual(['text:#008000', 'background:#0000ff']);
+  });
+
+  it('offers a text color on a link whose text sits in a span (M8)', () => {
+    document.body.innerHTML = '<a id="link" href="#" style="color: rgb(255, 0, 0);"><span>Go</span></a>';
+    const data = inspectElement(document.getElementById('link')!, deps());
+    expect(data.colors.map((c) => `${c.role}:${c.formats.hex}`)).toContain('text:#ff0000');
+  });
+
+  it('has no text color when no visible text exists below the element', () => {
+    document.body.innerHTML =
+      '<div id="empty" style="background-color: rgb(0, 0, 255);"><span> </span><script>var x = 1;</script></div>';
+    const data = inspectElement(document.getElementById('empty')!, deps());
+    expect(data.colors.map((c) => c.role)).toEqual(['background']);
   });
 });

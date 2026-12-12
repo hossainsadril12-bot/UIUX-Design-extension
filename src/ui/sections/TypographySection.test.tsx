@@ -1,5 +1,5 @@
-import { render, screen } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { fireEvent, render, screen } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
 import type { TypographyInfo } from '../../lib/types';
 import { TypographySection } from './TypographySection';
 
@@ -45,5 +45,24 @@ describe('TypographySection', () => {
   it('explains when there is no direct text', () => {
     render(<TypographySection typography={null} rootFontSize={16} />);
     expect(screen.getByText('No direct text in this element.')).toBeTruthy();
+  });
+});
+
+describe('TypographySection edit buttons', () => {
+  it('opens the drawer at the clicked field and marks edited rows', () => {
+    const onEdit = vi.fn();
+    render(<TypographySection typography={info} rootFontSize={16} onEdit={onEdit} isEdited={(p) => p === 'font-size'} />);
+    fireEvent.click(screen.getByLabelText('Edit line height'));
+    expect(onEdit).toHaveBeenCalledWith('line-height');
+    fireEvent.click(screen.getByLabelText('Edit font'));
+    expect(onEdit).toHaveBeenLastCalledWith('font-family');
+    expect(screen.getByLabelText('Edit size').closest('[data-edited]')?.getAttribute('data-edited')).toBe('true');
+  });
+  it('disables pencils when locked and hides them without onEdit', () => {
+    const { unmount } = render(<TypographySection typography={info} rootFontSize={16} onEdit={() => {}} locked />);
+    expect((screen.getByLabelText('Edit size') as HTMLButtonElement).disabled).toBe(true);
+    unmount();
+    render(<TypographySection typography={info} rootFontSize={16} />);
+    expect(screen.queryByLabelText('Edit size')).toBeNull();
   });
 });

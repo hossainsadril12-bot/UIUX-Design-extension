@@ -3,7 +3,9 @@ import { elementLabel, getChildTarget, getParentTarget } from '../lib/element-tr
 import { createInspectDeps, inspectElement } from '../lib/inspect';
 import { siblingGaps, type SiblingGap } from '../lib/measure';
 import type { EditStore } from '../lib/style-edit';
-import type { InspectData } from '../lib/types';
+import type { ColorRole, InspectData } from '../lib/types';
+import type { EditableColorRole } from './drawers/ColorDrawer';
+import type { TypeProp } from './drawers/TypographyDrawer';
 import { Breadcrumb } from './sections/Breadcrumb';
 import { ColorSection } from './sections/ColorSection';
 import { LayoutSection } from './sections/LayoutSection';
@@ -16,12 +18,15 @@ export interface DetailsProps {
   edits: EditStore;
   /** Changes whenever an edit is applied or reset, so values are read again. */
   editVersion: number;
+  locked: boolean;
+  onEditTypography: (focus: TypeProp) => void;
+  onEditColor: (role: EditableColorRole) => void;
 }
 
 // One id per element, so per-element UI state in LayoutSection resets on a new selection.
 const elementIds = new WeakMap<Element, number>();
 let nextElementId = 0;
-const elementId = (el: Element) => {
+export const elementId = (el: Element) => {
   let id = elementIds.get(el);
   if (id === undefined) {
     id = ++nextElementId;
@@ -32,7 +37,15 @@ const elementId = (el: Element) => {
 
 type Result = { data: InspectData; gaps: SiblingGap[] } | { error: string } | null;
 
-export function Details({ hovered, selected, onSelect, edits, editVersion }: DetailsProps) {
+function editedRoles(changes: Record<string, string>): ReadonlySet<ColorRole> {
+  const roles = new Set<ColorRole>();
+  if ('color' in changes) roles.add('text');
+  if ('background-color' in changes) roles.add('background');
+  if (Object.keys(changes).some((p) => /^border-(top|right|bottom|left)-color$/.test(p))) roles.add('border');
+  return roles;
+}
+
+export function Details({ hovered, selected, onSelect, edits, editVersion, locked, onEditTypography, onEditColor }: DetailsProps) {
   const result = useMemo<Result>(() => {
     if (!selected || !selected.isConnected) return null;
     try {
@@ -70,8 +83,19 @@ export function Details({ hovered, selected, onSelect, edits, editVersion }: Det
   return (
     <>
       <Breadcrumb crumbs={data.crumbs} onSelect={onSelect} onWheelStep={step} />
-      <ColorSection colors={data.colors} />
-      <TypographySection typography={data.typography} rootFontSize={data.rootFontSize} />
+      <ColorSection
+        colors={data.colors}
+        onEdit={onEditColor}
+        locked={locked}
+        editedRoles={editedRoles(edits.changes(data.element))}
+      />
+      <TypographySection
+        typography={data.typography}
+        rootFontSize={data.rootFontSize}
+        onEdit={onEditTypography}
+        locked={locked}
+        isEdited={(p) => edits.isEdited(data.element, p)}
+      />
       <LayoutSection
         key={elementId(data.element)}
         element={data.element}
@@ -80,6 +104,7 @@ export function Details({ hovered, selected, onSelect, edits, editVersion }: Det
         rootFontSize={data.rootFontSize}
         gaps={gaps}
         edits={edits}
+        disabled={locked}
       />
     </>
   );

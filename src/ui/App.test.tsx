@@ -1,4 +1,4 @@
-import { act, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('../lib/theme', () => ({
@@ -18,6 +18,18 @@ vi.mock('../lib/pixel-pick', () => ({
 
 // happy-dom events are untrusted; tests flip this to simulate trusted/untrusted input.
 vi.mock('../lib/trust', () => ({ isTrusted: vi.fn(() => true) }));
+
+const drawerElements = vi.hoisted(() => [] as Element[]);
+vi.mock('./drawers/TypographyDrawer', async (orig) => {
+  const real = await orig<typeof import('./drawers/TypographyDrawer')>();
+  return {
+    ...real,
+    TypographyDrawer: (props: Parameters<typeof real.TypographyDrawer>[0]) => {
+      drawerElements.push(props.element);
+      return real.TypographyDrawer(props);
+    },
+  };
+});
 
 import { isTrusted } from '../lib/trust';
 import { createEditStore } from '../lib/style-edit';
@@ -379,5 +391,239 @@ describe('App shadow key target and selection reset', () => {
       b.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1, clientX: 210, clientY: 130 }));
     });
     expect(toggle().getAttribute('aria-pressed')).toBe('false');
+  });
+});
+
+describe('B peek', () => {
+  const up = (target: EventTarget, k: string) =>
+    act(() => {
+      target.dispatchEvent(new KeyboardEvent('keyup', { key: k, bubbles: true, cancelable: true, composed: true }));
+    });
+
+  it('suspends edits while B is held and restores on keyup and blur', async () => {
+    const edits = createEditStore();
+    const el = document.getElementById('pageEl')!;
+    edits.apply(el, 'color', '#ff0000');
+    await act(async () => {
+      render(<App host={host} edits={edits} onClose={onClose} />);
+    });
+    key(document.body, 'b');
+    expect(edits.isSuspended()).toBe(true);
+    expect(el.style.getPropertyValue('color')).toBe('');
+    up(document.body, 'b');
+    expect(edits.isSuspended()).toBe(false);
+    expect(el.style.getPropertyValue('color')).toBe('#ff0000');
+    key(document.body, 'B');
+    expect(edits.isSuspended()).toBe(true);
+    act(() => {
+      window.dispatchEvent(new Event('blur'));
+    });
+    expect(edits.isSuspended()).toBe(false);
+  });
+
+  it('ignores untrusted B and B typed in an input', async () => {
+    const edits = createEditStore();
+    await act(async () => {
+      render(<App host={host} edits={edits} onClose={onClose} />);
+    });
+    vi.mocked(isTrusted).mockReturnValue(false);
+    key(document.body, 'b');
+    expect(edits.isSuspended()).toBe(false);
+    vi.mocked(isTrusted).mockReturnValue(true);
+    const input = document.createElement('input');
+    document.body.appendChild(input);
+    key(input, 'b');
+    expect(edits.isSuspended()).toBe(false);
+  });
+
+  it('ends Before when the panel unmounts', async () => {
+    const edits = createEditStore();
+    let unmount = () => {};
+    await act(async () => {
+      ({ unmount } = render(<App host={host} edits={edits} onClose={onClose} />));
+    });
+    key(document.body, 'b');
+    unmount();
+    expect(edits.isSuspended()).toBe(false);
+  });
+});
+
+describe('edit drawer and Before/After', () => {
+  const renderSelected = async (edits = createEditStore()) => {
+    const el = document.getElementById('pageEl')!;
+    el.textContent = 'Hello';
+    document.elementFromPoint = vi.fn(() => el);
+    await act(async () => {
+      render(<App host={host} edits={edits} onClose={onClose} />, { container: host });
+    });
+    act(() => {
+      el.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1, clientX: 5, clientY: 5 }));
+    });
+    return { el, edits };
+  };
+
+  it('opens the typography drawer from a pencil and Esc closes it first', async () => {
+    await renderSelected();
+    fireEvent.click(screen.getByLabelText('Edit size'));
+    expect(screen.getByText('Edit typography')).toBeTruthy();
+    key(document.body, 'Escape');
+    expect(screen.queryByText('Edit typography')).toBeNull();
+    expect(pressed()).toBe('true');
+  });
+
+  it('opens the text color drawer and edits the page', async () => {
+    // happy-dom reports no computed color, so give the element one for the Text row to appear.
+    document.getElementById('pageEl')!.style.color = 'rgb(10, 20, 30)';
+    const { el } = await renderSelected();
+    fireEvent.click(screen.getByLabelText('Edit text color'));
+    const field = screen.getByLabelText('Color value');
+    fireEvent.change(field, { target: { value: '#ff0000' } });
+    fireEvent.keyDown(field, { key: 'Enter' });
+    await act(async () => {
+      await new Promise((r) => requestAnimationFrame(() => r(null)));
+    });
+    expect(el.style.getPropertyValue('color')).toBe('#ff0000'); // happy-dom does not normalise colors
+  });
+
+  it('Before toggle suspends edits and locks pencils', async () => {
+    const edits = createEditStore();
+    const { el } = await renderSelected(edits);
+    edits.apply(el, 'color', '#ff0000');
+    fireEvent.click(screen.getByRole('button', { name: 'Before' }));
+    expect(edits.isSuspended()).toBe(true);
+    expect((screen.getByLabelText('Edit size') as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: 'After' }));
+    expect(edits.isSuspended()).toBe(false);
+  });
+
+  it('hides the inspect overlay while an edit drawer is open, and shows it again on close', async () => {
+    await renderSelected();
+    const sizeLabel = () => screen.queryByText(/^\S+ × \S+$/);
+    expect(sizeLabel()).toBeTruthy();
+    fireEvent.click(screen.getByLabelText('Edit background color'));
+    expect(screen.getByText('Edit background color')).toBeTruthy();
+    expect(sizeLabel()).toBeNull();
+    key(document.body, 'Escape');
+    expect(screen.queryByText('Edit background color')).toBeNull();
+    expect(sizeLabel()).toBeTruthy();
+  });
+
+  it('a transparent element still offers its background for editing (I1)', async () => {
+    await renderSelected();
+    fireEvent.click(screen.getByLabelText('Edit background color'));
+    expect(screen.getByText('Edit background color')).toBeTruthy();
+  });
+
+  it('Esc with the Edits list open closes only the list (M11)', async () => {
+    const { el, edits } = await renderSelected();
+    act(() => edits.apply(el, 'font-size', '20px'));
+    const toggle = screen.getByText('Edits · 1');
+    fireEvent.click(toggle);
+    toggle.focus();
+    key(toggle, 'Escape');
+    expect(screen.queryByLabelText('Reset font-size 20px')).toBeNull();
+    expect(pressed()).toBe('true');
+  });
+
+  it('Firefox eyedropper in the colour drawer uses the screenshot pixel pick (M12)', async () => {
+    document.getElementById('pageEl')!.style.color = 'rgb(10, 20, 30)';
+    const { el } = await renderSelected();
+    fireEvent.click(screen.getByLabelText('Edit text color'));
+    await act(async () => {
+      fireEvent.click(screen.getByLabelText('Pick a color from the page'));
+    });
+    expect(screen.getByText('Edit text color')).toBeTruthy();
+    await act(async () => {
+      screen.getByLabelText('Click to sample a pixel').click();
+    });
+    await act(async () => {
+      await new Promise((r) => requestAnimationFrame(() => r(null)));
+    });
+    expect(screen.queryByLabelText('Click to sample a pixel')).toBeNull();
+    expect(el.style.getPropertyValue('color')).toBe('#010203');
+    expect(screen.getByText('Edit text color')).toBeTruthy();
+  });
+
+  it('Esc cancels a drawer pixel pick first and writes nothing (M12)', async () => {
+    document.getElementById('pageEl')!.style.color = 'rgb(10, 20, 30)';
+    const { el, edits } = await renderSelected();
+    fireEvent.click(screen.getByLabelText('Edit text color'));
+    await act(async () => {
+      fireEvent.click(screen.getByLabelText('Pick a color from the page'));
+    });
+    await act(async () => {
+      key(document.body, 'Escape');
+    });
+    expect(screen.queryByLabelText('Click to sample a pixel')).toBeNull();
+    expect(screen.getByText('Edit text color')).toBeTruthy();
+    expect(edits.isEdited(el)).toBe(false);
+  });
+
+  it('closing the drawer cancels its pending pixel pick and writes nothing (I-A)', async () => {
+    document.getElementById('pageEl')!.style.color = 'rgb(10, 20, 30)';
+    const { el, edits } = await renderSelected();
+    fireEvent.click(screen.getByLabelText('Edit text color'));
+    await act(async () => {
+      fireEvent.click(screen.getByLabelText('Pick a color from the page'));
+    });
+    expect(screen.getByLabelText('Click to sample a pixel')).toBeTruthy();
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+    });
+    expect(screen.queryByText('Edit text color')).toBeNull();
+    expect(screen.queryByLabelText('Click to sample a pixel')).toBeNull();
+    await act(async () => {
+      await new Promise((r) => requestAnimationFrame(() => r(null)));
+    });
+    expect(edits.isEdited(el)).toBe(false);
+  });
+
+  it('Esc in a drawer field during a pixel pick cancels the pick with the drawer (I-A)', async () => {
+    document.getElementById('pageEl')!.style.color = 'rgb(10, 20, 30)';
+    const { el, edits } = await renderSelected();
+    fireEvent.click(screen.getByLabelText('Edit text color'));
+    await act(async () => {
+      fireEvent.click(screen.getByLabelText('Pick a color from the page'));
+    });
+    const field = screen.getByLabelText('Color value');
+    await act(async () => {
+      fireEvent.keyDown(field, { key: 'Escape' });
+    });
+    expect(screen.queryByText('Edit text color')).toBeNull();
+    expect(screen.queryByLabelText('Click to sample a pixel')).toBeNull();
+    fireEvent.click(screen.getByLabelText('Edit background color'));
+    await act(async () => {
+      await new Promise((r) => requestAnimationFrame(() => r(null)));
+    });
+    expect(edits.isEdited(el)).toBe(false);
+  });
+
+  it('closes the drawer when the selection changes', async () => {
+    const { el } = await renderSelected();
+    fireEvent.click(screen.getByLabelText('Edit size'));
+    expect(screen.getByText('Edit typography')).toBeTruthy();
+    const other = document.createElement('p');
+    other.textContent = 'Other';
+    document.body.appendChild(other);
+    document.elementFromPoint = vi.fn(() => other);
+    act(() => {
+      other.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1, clientX: 9, clientY: 9 }));
+    });
+    expect(screen.queryByText('Edit typography')).toBeNull();
+    expect(el).toBeTruthy();
+  });
+
+  it('never renders the open drawer for the newly selected element (M6)', async () => {
+    const { el } = await renderSelected();
+    fireEvent.click(screen.getByLabelText('Edit size'));
+    expect(drawerElements).toContain(el);
+    const other = document.createElement('p');
+    other.textContent = 'Other';
+    document.body.appendChild(other);
+    document.elementFromPoint = vi.fn(() => other);
+    act(() => {
+      other.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1, clientX: 9, clientY: 9 }));
+    });
+    expect(drawerElements).not.toContain(other);
   });
 });

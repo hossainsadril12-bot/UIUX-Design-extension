@@ -10,9 +10,10 @@ export interface SpacingFieldProps {
   rootFontSize: number;
   prefix?: ReactNode;
   onCommit: (px: number) => void;
+  disabled?: boolean;
 }
 
-export function SpacingField({ label, property, value, edited, rootFontSize, prefix, onCommit }: SpacingFieldProps) {
+export function SpacingField({ label, property, value, edited, rootFontSize, prefix, onCommit, disabled }: SpacingFieldProps) {
   const [draft, setDraft] = useState<string | null>(null);
   const liveDraft = useRef<string | null>(null);
   const shown = draft ?? formatNumber(value);
@@ -57,13 +58,14 @@ export function SpacingField({ label, property, value, edited, rootFontSize, pre
         inputMode="decimal"
         data-edited={edited ? 'true' : 'false'}
         value={shown}
+        disabled={disabled}
         onChange={(e) => {
           liveDraft.current = e.target.value;
           setDraft(e.target.value);
         }}
         onKeyDown={onKeyDown}
         onBlur={commitDraft}
-        className={`w-full min-w-0 bg-transparent font-mono text-xs outline-none ${edited ? 'font-semibold text-sky-600 dark:text-sky-400' : ''}`}
+        className={`w-full min-w-0 bg-transparent font-mono text-xs outline-none disabled:opacity-60 ${edited ? 'font-semibold text-sky-600 dark:text-sky-400' : ''}`}
       />
     </label>
   );

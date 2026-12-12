@@ -3,7 +3,7 @@ import { extractColorTokens, formatColor, parseCssColor } from './color';
 import { evaluateContrast, isLargeText, resolveBackground } from './contrast';
 import { collectStyleRules } from './css-rules';
 import { findColorVariable } from './css-vars';
-import { elementLabel, getBreadcrumb, hasDirectText } from './element-tree';
+import { elementLabel, getBreadcrumb, hasDirectText, hasVisibleText } from './element-tree';
 import { collectFontInputs, createFontAvailability } from './font-dom';
 import { detectRenderedFont, findFontSource, parseFontFamilyList } from './typography';
 import type {
@@ -64,7 +64,8 @@ export function collectColors(el: Element, style: StyleLike, deps: InspectDeps):
   const get = (p: string) => style.getPropertyValue(p);
   const entries: (ColorEntry | null)[] = [];
 
-  if (hasDirectText(el)) entries.push(makeEntry('text', 'color', get('color'), el, deps));
+  // Any visible text, own or in descendants: a text colour set here is inherited by the children.
+  if (hasVisibleText(el)) entries.push(makeEntry('text', 'color', get('color'), el, deps));
   entries.push(makeEntry('background', 'background-color', get('background-color'), el, deps));
   for (const side of SIDES) {
     if (px(get(`border-${side}-width`)) > 0) {
