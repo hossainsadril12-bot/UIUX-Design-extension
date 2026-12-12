@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { drawerSide } from '../lib/drawer-side';
+import { drawerLeft } from '../lib/drawer-side';
 import type { Theme } from '../lib/theme';
 import { useDraggable } from './useDraggable';
 
@@ -42,11 +42,7 @@ export function Panel({
     y: 16,
   });
 
-  const side = drawerSide(position.x, PANEL_WIDTH, window.innerWidth);
-  const drawerLeft =
-    side === 'right'
-      ? position.x + PANEL_WIDTH + DRAWER_GAP
-      : position.x - DRAWER_WIDTH - DRAWER_GAP;
+  const drawerX = drawerLeft(position.x, PANEL_WIDTH, DRAWER_WIDTH, DRAWER_GAP, window.innerWidth);
 
   return (
     <>
@@ -134,7 +130,7 @@ export function Panel({
       {drawer && (
         <div
           style={{
-            left: Math.max(8, drawerLeft),
+            left: drawerX,
             top: position.y,
             width: DRAWER_WIDTH,
           }}
