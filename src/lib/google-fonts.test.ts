@@ -4,6 +4,8 @@ import {
   familiesInEdits,
   findGoogleFont,
   FONT_LINK_ATTR,
+  fontLinkFor,
+  GOOGLE_TAG,
   genericForCategory,
   GOOGLE_FONTS,
   googleFontHref,
@@ -74,12 +76,45 @@ describe('syncFontLinks', () => {
   });
 });
 
-it('familiesInEdits reads the first family of font-family edits', () => {
-  expect(
-    familiesInEdits([
-      { property: 'font-family', value: '"Space Grotesk", sans-serif' },
-      { property: 'font-size', value: '18px' },
-      { property: 'font-family', value: '"Lora", serif' },
-    ]),
-  ).toEqual(['Space Grotesk', 'Lora']);
+describe('familiesInEdits', () => {
+  it('reads the first family of font-family edits tagged as Google rows', () => {
+    expect(
+      familiesInEdits([
+        { property: 'font-family', value: '"Space Grotesk", sans-serif', tag: GOOGLE_TAG },
+        { property: 'font-size', value: '18px' },
+        { property: 'font-family', value: '"Lora", serif', tag: GOOGLE_TAG },
+      ]),
+    ).toEqual(['Space Grotesk', 'Lora']);
+  });
+  it('ignores page and local fonts that share a Google name (I2)', () => {
+    expect(
+      familiesInEdits([
+        { property: 'font-family', value: '"Roboto", sans-serif' },
+        { property: 'font-family', value: '"Open Sans", sans-serif', tag: 'local' },
+      ]),
+    ).toEqual([]);
+  });
+});
+
+describe('font link hardening', () => {
+  it('sends no Referer to Google (M3)', () => {
+    syncFontLinks(document, ['Lora']);
+    const link = document.head.querySelector<HTMLLinkElement>(`link[${FONT_LINK_ATTR}]`)!;
+    expect(link.getAttribute('referrerpolicy')).toBe('no-referrer');
+  });
+  it('does not trust or remove a page-planted link with our attribute (M4)', () => {
+    document.head.innerHTML = `<link rel="stylesheet" ${FONT_LINK_ATTR}="Lora" href="https://evil.example/x.css">`;
+    syncFontLinks(document, ['Lora']);
+    expect(fontLinkFor(document, 'Lora')?.getAttribute('href')).toContain('https://fonts.googleapis.com/');
+    expect(document.head.querySelector('link[href^="https://evil"]')).not.toBeNull();
+    syncFontLinks(document, []);
+    expect(fontLinkFor(document, 'Lora')).toBeNull();
+    expect(document.head.querySelector('link[href^="https://evil"]')).not.toBeNull();
+  });
+  it('re-adds a wanted link that the page removed', () => {
+    syncFontLinks(document, ['Lora']);
+    document.head.innerHTML = '';
+    syncFontLinks(document, ['Lora']);
+    expect(fontLinkFor(document, 'Lora')?.isConnected).toBe(true);
+  });
 });

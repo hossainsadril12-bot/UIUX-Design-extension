@@ -10,7 +10,7 @@ import {
   pageFontWeights,
   waitForLink,
 } from './font-status';
-import { FONT_LINK_ATTR } from './google-fonts';
+import { FONT_LINK_ATTR, fontLinkFor, syncFontLinks } from './google-fonts';
 
 afterEach(() => {
   document.head.innerHTML = '';
@@ -50,8 +50,13 @@ describe('waitForLink', () => {
 });
 
 describe('googleFontStatus', () => {
+  const ownLink = (family: string) => {
+    syncFontLinks(document, ['Lora', 'Inter']);
+    return fontLinkFor(document, family)!;
+  };
+
   it('ok when the link loads and faces load', async () => {
-    const link = addLink('Lora');
+    const link = ownLink('Lora');
     const doc = fakeDoc([], () => Promise.resolve([{}]));
     const p = googleFontStatus(doc, 'Lora', 1000);
     link.dispatchEvent(new Event('load'));
@@ -59,14 +64,21 @@ describe('googleFontStatus', () => {
   });
   it('blocked when the link is missing, fails, or no faces load', async () => {
     expect(await googleFontStatus(fakeDoc([]), 'Lora', 10)).toBe('blocked');
-    const link = addLink('Lora');
+    const link = ownLink('Lora');
     const p = googleFontStatus(fakeDoc([]), 'Lora', 1000);
     link.dispatchEvent(new Event('load'));
     expect(await p).toBe('blocked');
-    const bad = addLink('Inter');
+    const bad = ownLink('Inter');
     const p2 = googleFontStatus(fakeDoc([], () => Promise.reject(new Error('csp'))), 'Inter', 1000);
     bad.dispatchEvent(new Event('load'));
     expect(await p2).toBe('blocked');
+  });
+
+  it('ignores a page-planted link that carries our attribute (M4)', async () => {
+    const planted = addLink('Lora');
+    const p = googleFontStatus(fakeDoc([], () => Promise.resolve([{}])), 'Lora', 10);
+    planted.dispatchEvent(new Event('load'));
+    expect(await p).toBe('blocked');
   });
 });
 
@@ -83,6 +95,15 @@ describe('weights and families', () => {
     expect(pageFontWeights(doc, 'inter')).toEqual([400, 700]);
     expect(pageFontWeights(doc, 'Lora')).toEqual([300, 400, 500]);
     expect(pageFontWeights(doc, 'Nope')).toEqual([]);
+  });
+  it('reads keyword weights normal and bold (M5)', () => {
+    const doc = fakeDoc([
+      { family: 'Inter', weight: 'normal' },
+      { family: 'Inter', weight: 'bold' },
+      { family: 'Lora', weight: 'normal bold' },
+    ]);
+    expect(pageFontWeights(doc, 'Inter')).toEqual([400, 700]);
+    expect(pageFontWeights(doc, 'Lora')).toEqual([400, 500, 600, 700]);
   });
   it('lists page families without quotes or duplicates', () => {
     const doc = fakeDoc([
