@@ -219,6 +219,36 @@ describe('TypographyDrawer hover preview restore (I3)', () => {
   });
 });
 
+describe('TypographyDrawer weight dots (M-B)', () => {
+  const dotted = () =>
+    Array.from((screen.getByLabelText('Weight') as HTMLSelectElement).options)
+      .filter((o) => o.textContent?.endsWith('●'))
+      .map((o) => o.value);
+  const faces = (list: { family: string; weight: string }[]) =>
+    Object.defineProperty(document, 'fonts', {
+      value: { forEach: (cb: (f: { family: string; weight: string }) => void) => list.forEach((f) => cb(f)), load: () => Promise.resolve([]) },
+      configurable: true,
+    });
+
+  it('a page self-hosting a Google-named family shows only its own weights', () => {
+    faces([{ family: 'Inter', weight: '400' }]);
+    renderIt();
+    expect(dotted()).toEqual(['400']);
+  });
+
+  it('a Google-named family with no page faces and no link of ours shows no dots', () => {
+    renderIt();
+    expect(dotted()).toEqual([]);
+  });
+
+  it('shows the Google weights once our stylesheet link exists', () => {
+    syncFontLinks(document, ['Inter']);
+    renderIt();
+    expect(dotted().length).toBeGreaterThan(1);
+    syncFontLinks(document, []);
+  });
+});
+
 describe('TypographyDrawer Google font links (I2)', () => {
   it('adds a fonts.googleapis.com link only for a Google row, never for a page font of the same name', async () => {
     Object.defineProperty(document, 'fonts', {

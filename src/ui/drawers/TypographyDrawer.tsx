@@ -17,7 +17,7 @@ import {
   pageFontFamilies,
   pageFontWeights,
 } from '../../lib/font-status';
-import { findGoogleFont, genericForCategory, GOOGLE_TAG } from '../../lib/google-fonts';
+import { findGoogleFont, fontLinkFor, genericForCategory, GOOGLE_TAG } from '../../lib/google-fonts';
 import type { EditStore } from '../../lib/style-edit';
 import { parseFontFamilyList } from '../../lib/typography';
 import { readRootFontSize, formatNumber } from '../../lib/units';
@@ -70,7 +70,11 @@ export function TypographyDrawer({ element, host, edits, editVersion, locked, fo
   const letterRaw = style.getPropertyValue('letter-spacing');
   const letter = parseFloat(letterRaw) || 0;
   const google = findGoogleFont(family);
-  const realWeights = google ? google.weights : pageFontWeights(doc, family);
+  // Weights the page really has: its own faces when it has any for this family; the Google
+  // list's weights only once our stylesheet link for it exists (a name match alone is no proof).
+  const pageWeights = pageFontWeights(doc, family);
+  const realWeights =
+    pageWeights.length === 0 && google && fontLinkFor(doc, google.family) ? google.weights : pageWeights;
   // An odd computed weight (for example 450) gets its own option so the menu is never blank.
   const weightOptions = FONT_WEIGHTS.includes(weight) ? FONT_WEIGHTS : [...FONT_WEIGHTS, weight].sort((x, y) => x - y);
 
