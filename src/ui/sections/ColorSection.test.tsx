@@ -1,8 +1,11 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { formatColor } from '../../lib/color';
+import { isTrusted } from '../../lib/trust';
 import type { ColorEntry, ColorRole } from '../../lib/types';
 import { ColorSection } from './ColorSection';
+
+vi.mock('../../lib/trust', () => ({ isTrusted: vi.fn(() => true) }));
 
 const copied = vi.hoisted(() => [] as string[]);
 vi.mock('../../lib/clipboard', () => ({
@@ -21,6 +24,22 @@ const fmt = formatColor({ r: 10, g: 20, b: 30, a: 1 });
 const base = { colors, format: 'hex' as const, onFormat: () => {} };
 
 describe('ColorSection boxes', () => {
+  beforeEach(() => vi.mocked(isTrusted).mockReturnValue(true));
+
+  it('ignores untrusted clicks on tabs, swatches and value boxes', () => {
+    vi.mocked(isTrusted).mockReturnValue(false);
+    const onFormat = vi.fn();
+    const onEdit = vi.fn();
+    copied.length = 0;
+    render(<ColorSection {...base} onFormat={onFormat} onEdit={onEdit} />);
+    fireEvent.click(screen.getByRole('button', { name: 'RGB' }));
+    fireEvent.click(screen.getByLabelText('Edit text color'));
+    fireEvent.click(screen.getAllByRole('button', { name: `Copy ${fmt.hex}` })[0]!);
+    expect(onFormat).not.toHaveBeenCalled();
+    expect(onEdit).not.toHaveBeenCalled();
+    expect(copied).toEqual([]);
+  });
+
   it('shows every colour in the selected format and the tab bar switches it', () => {
     const onFormat = vi.fn();
     const { rerender } = render(<ColorSection {...base} onFormat={onFormat} />);

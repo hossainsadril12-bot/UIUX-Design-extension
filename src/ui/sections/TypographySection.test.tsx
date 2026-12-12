@@ -1,10 +1,11 @@
 import { fireEvent, render, screen } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createEditStore } from '../../lib/style-edit';
+import { isTrusted } from '../../lib/trust';
 import type { TypographyInfo } from '../../lib/types';
 import { TypographySection, type TypographyEdit } from './TypographySection';
 
-vi.mock('../../lib/trust', () => ({ isTrusted: () => true }));
+vi.mock('../../lib/trust', () => ({ isTrusted: vi.fn(() => true) }));
 
 const info: TypographyInfo = {
   declaredFamilies: ['Inter', 'sans-serif'],
@@ -78,6 +79,22 @@ describe('TypographySection (read-only)', () => {
 });
 
 describe('TypographySection editing', () => {
+  beforeEach(() => vi.mocked(isTrusted).mockReturnValue(true));
+
+  it('ignores untrusted clicks and changes', () => {
+    vi.mocked(isTrusted).mockReturnValue(false);
+    const onScope = vi.fn();
+    const onOpenFont = vi.fn();
+    const edit = makeEdit({ onScope, onOpenFont });
+    render(<TypographySection typography={info} rootFontSize={16} edit={edit} />);
+    fireEvent.click(screen.getByRole('button', { name: /Same style/ }));
+    fireEvent.click(screen.getByLabelText('Edit font'));
+    fireEvent.change(screen.getByLabelText('Weight'), { target: { value: '300' } });
+    expect(onScope).not.toHaveBeenCalled();
+    expect(onOpenFont).not.toHaveBeenCalled();
+    expect(edit.element.style.getPropertyValue('font-weight')).toBe('');
+  });
+
   it('typing a size writes font-size to every target', () => {
     const other = document.createElement('p');
     const edit = makeEdit();

@@ -113,7 +113,7 @@ export function ValueField({
       className={`w-full min-w-0 bg-transparent font-mono text-xs outline-none disabled:opacity-60 ${edited ? 'font-semibold text-sky-600 dark:text-sky-400' : ''}`}
     />
   );
-  const boxClass = `flex h-[30px] min-w-0 flex-1 items-center gap-1.5 rounded-md border bg-white px-2 focus-within:outline focus-within:outline-2 focus-within:outline-sky-500 dark:bg-neutral-950 ${
+  const boxClass = `flex h-[30px] min-w-0 ${stacked ? '' : 'flex-1 '}items-center gap-1.5 rounded-md border bg-white px-2 focus-within:outline focus-within:outline-2 focus-within:outline-sky-500 dark:bg-neutral-950 ${
     stacked && edited ? 'border-sky-500' : 'border-neutral-200 dark:border-neutral-700'
   }`;
 

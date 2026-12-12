@@ -31,7 +31,11 @@ export function App({ host, edits, onClose }: AppProps) {
   const { mode, picked, start, pickColor, sampleAt, cancel, cancelPickColor } = usePixelPicker();
   const { hovered, selected, setSelected } = useInspector(host, inspecting && mode === 'idle');
   // Typography scope is shared by the Typography section and the font drawer.
-  const [typeScope, setTypeScope] = useState<Scope>('this');
+  // The scope is stored with the element it was chosen for, so a new selection reads
+  // 'this' in its very first render (no stale 'same' that would scan during render).
+  const [typeScopeState, setTypeScopeState] = useState<{ element: Element | null; scope: Scope }>({ element: null, scope: 'this' });
+  const typeScope: Scope = typeScopeState.element === selected ? typeScopeState.scope : 'this';
+  const setTypeScope = (scope: Scope) => setTypeScopeState({ element: selected, scope });
   const typeSame = useSameStyle(selected, 'text', host);
 
   const [measuring, setMeasuring] = useState(false);
@@ -80,8 +84,9 @@ export function App({ host, edits, onClose }: AppProps) {
     setDrawer(null);
   }, [selected, inspecting]);
 
+  // Forget a scope chosen for another element, so coming back to it starts on 'this' too.
   useEffect(() => {
-    setTypeScope('this');
+    setTypeScopeState((s) => (s.element === selected ? s : { element: null, scope: 'this' }));
   }, [selected]);
 
   useEffect(() => () => edits.setSuspended(false), [edits]);

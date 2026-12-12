@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { FONT_WEIGHTS, parseFontSize, parseLetterSpacing, parseLineHeight } from '../../lib/edit-values';
 import type { EditStore } from '../../lib/style-edit';
+import { isTrusted } from '../../lib/trust';
 import type { FontSourceKind, TypographyInfo } from '../../lib/types';
 import { formatNumber, pxToRem } from '../../lib/units';
 import type { Scope } from '../drawers/Drawer';
@@ -75,10 +76,10 @@ function ScopeSwitch({ edit }: { edit: TypographyEdit }) {
       aria-label="Apply typography to"
       className="flex gap-0.5 rounded-md border border-neutral-200 bg-neutral-50 p-0.5 dark:border-neutral-700 dark:bg-neutral-950"
     >
-      <button type="button" aria-pressed={edit.scope === 'this'} disabled={edit.locked} onClick={() => edit.onScope('this')} className={segment(edit.scope === 'this')}>
+      <button type="button" aria-pressed={edit.scope === 'this'} disabled={edit.locked} onClick={(e) => isTrusted(e.nativeEvent) && edit.onScope('this')} className={segment(edit.scope === 'this')}>
         This element
       </button>
-      <button type="button" aria-pressed={edit.scope === 'same'} disabled={edit.locked} onClick={() => edit.onScope('same')} className={segment(edit.scope === 'same')}>
+      <button type="button" aria-pressed={edit.scope === 'same'} disabled={edit.locked} onClick={(e) => isTrusted(e.nativeEvent) && edit.onScope('same')} className={segment(edit.scope === 'same')}>
         {edit.matchCount === null ? 'Same style' : `Same style · ${edit.matchCount}`}
       </button>
     </div>
@@ -147,7 +148,9 @@ export function TypographySection({ typography: t, rootFontSize, edit }: Typogra
             aria-label="Edit font"
             data-edited={fontEdited ? 'true' : undefined}
             disabled={readOnly}
-            onClick={() => edit?.onOpenFont()}
+            onClick={(e) => {
+              if (isTrusted(e.nativeEvent)) edit?.onOpenFont();
+            }}
             className={`flex h-8 items-center gap-2 rounded-md border bg-white px-2.5 text-left text-[13px] hover:bg-neutral-50 disabled:cursor-default disabled:hover:bg-white dark:bg-neutral-950 dark:hover:bg-neutral-900 dark:disabled:hover:bg-neutral-950 ${editedBorder(fontEdited)}`}
           >
             <span className="truncate font-medium">{t.renderedFamily}</span>
@@ -186,7 +189,10 @@ export function TypographySection({ typography: t, rootFontSize, edit }: Typogra
               aria-label="Weight"
               value={String(t.fontWeight)}
               disabled={readOnly}
-              onChange={(e) => write('font-weight', FONT_WEIGHTS.includes(Number(e.target.value)) ? e.target.value : null)}
+              onChange={(e) => {
+                if (!isTrusted(e.nativeEvent)) return;
+                write('font-weight', FONT_WEIGHTS.includes(Number(e.target.value)) ? e.target.value : null);
+              }}
               className={`h-[30px] w-full min-w-0 rounded-md border bg-white px-1.5 font-mono text-xs disabled:opacity-60 dark:bg-neutral-950 ${editedBorder(weightEdited)}`}
             >
               {weights.map((w) => (

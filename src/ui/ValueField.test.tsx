@@ -117,6 +117,9 @@ describe('ValueField stacked', () => {
     expect(box.textContent).toContain('1rem');
     expect(box.textContent).not.toContain('Size');
     expect(box.previousElementSibling?.textContent).toBe('Size');
+    // flex-1 in the column wrapper would shrink the box below its 30px height.
+    expect(box.className.split(' ')).not.toContain('flex-1');
+    expect(box.className).toContain('h-[30px]');
   });
 
   it('the stacked label is still the scrub handle', () => {

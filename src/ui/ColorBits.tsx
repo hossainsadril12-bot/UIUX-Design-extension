@@ -2,6 +2,7 @@ import { Fragment, useEffect, useState } from 'react';
 import { copyText } from '../lib/clipboard';
 import { toRgbString } from '../lib/color';
 import { COLOR_FORMATS, type ColorFormat } from '../lib/color-format';
+import { isTrusted } from '../lib/trust';
 import type { ColorFormats, RGBA } from '../lib/types';
 import { CopyValue } from './CopyValue';
 
@@ -57,7 +58,9 @@ export function FormatTabs({ value, onChange }: { value: ColorFormat; onChange: 
           key={f}
           type="button"
           aria-pressed={f === value}
-          onClick={() => onChange(f)}
+          onClick={(e) => {
+            if (isTrusted(e.nativeEvent)) onChange(f);
+          }}
           className={`h-[22px] rounded px-1.5 text-[10px] tracking-wide ${
             f === value
               ? 'bg-white font-semibold text-neutral-900 shadow-sm dark:bg-neutral-700 dark:text-white'
@@ -122,7 +125,9 @@ export function ColorBox({ label, property, rgba, value, edited, onSwatch, swatc
             type="button"
             aria-label={swatchLabel}
             disabled={locked}
-            onClick={onSwatch}
+            onClick={(e) => {
+              if (isTrusted(e.nativeEvent)) onSwatch();
+            }}
             className={`${cell} hover:bg-neutral-100 disabled:opacity-50 dark:hover:bg-neutral-800`}
           >
             {swatch}
@@ -133,7 +138,9 @@ export function ColorBox({ label, property, rgba, value, edited, onSwatch, swatc
         <button
           type="button"
           aria-label={`Copy ${value}`}
-          onClick={() => copy(value)}
+          onClick={(e) => {
+            if (isTrusted(e.nativeEvent)) copy(value);
+          }}
           className="flex min-w-0 flex-1 items-center gap-2 px-2.5 text-left hover:bg-neutral-50 dark:hover:bg-neutral-900"
         >
           <span className="truncate font-mono text-xs">{value}</span>
@@ -144,7 +151,9 @@ export function ColorBox({ label, property, rgba, value, edited, onSwatch, swatc
         <button
           type="button"
           aria-label={`Copy var(${variable})`}
-          onClick={() => copyVar(`var(${variable})`)}
+          onClick={(e) => {
+            if (isTrusted(e.nativeEvent)) copyVar(`var(${variable})`);
+          }}
           className="flex h-[26px] items-center gap-1.5 rounded-md border border-dashed border-neutral-300 px-2 text-left hover:bg-neutral-50 dark:border-neutral-700 dark:hover:bg-neutral-900"
         >
           <span className="text-[10px] text-neutral-500">VAR</span>

@@ -63,7 +63,7 @@ Select an element. In the Typography section, edit Size, Weight, Line height and
 - The page updates live. Type a value, press ↑/↓ (±1, Shift ±10; letter spacing ±0.1), or drag a field's label to scrub.
 - Line height: a number below 5 is unitless (`1.5`); 5 or more, `px` or `rem` is px; `normal` works too. Letter spacing takes px or em.
 - Font: search fonts on this page, 300 popular Google Fonts, or type a local font name. In Chrome, "Show local fonts" lists installed fonts (Chrome asks once per site). Hovering a font previews it. Hovering or picking a row from the Google Fonts list adds one stylesheet from `fonts.googleapis.com` to the page (sent with no referrer). Page fonts and local fonts never load anything, even when their name matches a Google font.
-- Weight: ● marks weights the font really has; other weights are faked by the browser.
+- Weight: in the font drawer, ● marks weights the font really has; other weights are faked by the browser. The Weight box in the panel lists 100–900 by name (for example 600 Semi Bold).
 - Text color works on any element with visible text, including text inside child elements (for example a link whose text sits in a `<span>`). Children inherit it unless they set their own color. A transparent background shows as "Background · none" and can be edited too.
 - Apply to: "This element" or "Same style", on the Typography header (it also sets the font list's scope) and in the colour drawer. It starts on "This element" for each new selection. Same style means the same font, size, weight, line height and letter spacing for typography and text color, and the same tag and classes for background and border. A same-style edit is one edit: resetting it on any element resets all of them.
 - Before / After in the panel header compares the original page; hold `B` to peek. Editing is locked in Before.
@@ -131,6 +131,8 @@ Run each item on the test page in Chrome (`npm run dev`) and again in Firefox (`
 - [ ] 43. Repeat 32, 36 and 41 in Firefox.
 - [ ] 44. Typography boxes: typing a size and pressing Enter, ↑/↓, and dragging the "Size" label all change the page; with "Same style · N" on the Typography header, all matches change.
 - [ ] 45. Colors: the HEX/RGB/HSL/OKLCH tabs switch every colour; the choice is kept after closing and reopening the panel; the swatch opens the colour drawer; the value box copies.
+- [ ] 46. With Before on, every Typography box, the Weight list, the Font box, the scope switch and the colour swatches are disabled and show the original values.
+- [ ] 47. Repeat 44–46 in the light theme. On an element with a transparent background, the "Background · none" box opens the colour drawer.
 
 ## Known limits
 

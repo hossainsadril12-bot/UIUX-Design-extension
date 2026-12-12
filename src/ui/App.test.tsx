@@ -27,6 +27,11 @@ vi.mock('../lib/pixel-pick', () => ({
 // happy-dom events are untrusted; tests flip this to simulate trusted/untrusted input.
 vi.mock('../lib/trust', () => ({ isTrusted: vi.fn(() => true) }));
 
+vi.mock('../lib/match', async (orig) => {
+  const real = await orig<typeof import('../lib/match')>();
+  return { ...real, findSameStyle: vi.fn(real.findSameStyle) };
+});
+
 const drawerElements = vi.hoisted(() => [] as Element[]);
 vi.mock('./drawers/TypographyDrawer', async (orig) => {
   const real = await orig<typeof import('./drawers/TypographyDrawer')>();
@@ -39,6 +44,7 @@ vi.mock('./drawers/TypographyDrawer', async (orig) => {
   };
 });
 
+import { findSameStyle } from '../lib/match';
 import { isTrusted } from '../lib/trust';
 import { createEditStore } from '../lib/style-edit';
 import { App } from './App';
@@ -48,6 +54,8 @@ let onClose: ReturnType<typeof vi.fn<() => void>>;
 
 beforeEach(() => {
   vi.mocked(isTrusted).mockReturnValue(true);
+  prefs.format = 'hex';
+  prefs.saved = [];
   // happy-dom has no FontFaceSet; real browsers do.
   Object.defineProperty(document, 'fonts', { value: { forEach: () => {} }, configurable: true });
   capture.impl = () => Promise.resolve({ r: 1, g: 2, b: 3, a: 1 });
@@ -512,7 +520,49 @@ describe('edit drawer and Before/After', () => {
     fireEvent.click(screen.getByRole('button', { name: 'RGB' }));
     expect(prefs.saved.at(-1)).toBe('rgb');
     expect(screen.getByRole('button', { name: 'RGB' }).getAttribute('aria-pressed')).toBe('true');
-    prefs.format = 'hex';
+  });
+
+  it('a bad stored colour format leaves HEX selected', async () => {
+    prefs.format = 'HEX';
+    await renderSelected();
+    expect(screen.getByRole('button', { name: 'HEX' }).getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('a Same style box edit changes every match and is one edit; Reset all restores; Before locks', async () => {
+    const twin = document.createElement('div');
+    twin.textContent = 'Hello';
+    document.body.appendChild(twin);
+    const { el, edits } = await renderSelected();
+    fireEvent.click(within(screen.getByRole('group', { name: 'Apply typography to' })).getByRole('button', { name: /Same style/ }));
+    const size = screen.getByLabelText('Size');
+    fireEvent.change(size, { target: { value: '22' } });
+    fireEvent.keyDown(size, { key: 'Enter' });
+    expect(el.style.getPropertyValue('font-size')).toBe('22px');
+    expect(twin.style.getPropertyValue('font-size')).toBe('22px');
+    expect(edits.list()).toEqual([expect.objectContaining({ property: 'font-size' })]);
+    expect(edits.list()[0]!.count).toBeGreaterThanOrEqual(2);
+    expect(screen.getByText('Edits · 1')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Before' }));
+    expect((screen.getByLabelText('Size') as HTMLInputElement).disabled).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: 'After' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Reset all' }));
+    expect(el.style.getPropertyValue('font-size')).toBe('');
+    expect(twin.style.getPropertyValue('font-size')).toBe('');
+  });
+
+  it('a new selection while Same style is on does not scan during render (M6)', async () => {
+    const { el } = await renderSelected();
+    fireEvent.click(within(screen.getByRole('group', { name: 'Apply typography to' })).getByRole('button', { name: /Same style/ }));
+    const other = document.createElement('p');
+    other.textContent = 'Other';
+    document.body.appendChild(other);
+    document.elementFromPoint = vi.fn(() => other);
+    vi.mocked(findSameStyle).mockClear();
+    act(() => {
+      other.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1, clientX: 5, clientY: 5 }));
+    });
+    expect(findSameStyle).not.toHaveBeenCalled();
+    expect(el).toBeTruthy();
   });
 
   it('the typography scope resets to This element on a new selection', async () => {
