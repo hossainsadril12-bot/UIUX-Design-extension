@@ -1,7 +1,7 @@
-import type { ReactNode } from "react";
-import { drawerSide } from "../lib/drawer-side";
-import type { Theme } from "../lib/theme";
-import { useDraggable } from "./useDraggable";
+import type { ReactNode } from 'react';
+import { drawerSide } from '../lib/drawer-side';
+import type { Theme } from '../lib/theme';
+import { useDraggable } from './useDraggable';
 
 const PANEL_WIDTH = 320;
 const DRAWER_WIDTH = 320;
@@ -22,7 +22,7 @@ export interface PanelProps {
 }
 
 const iconButton =
-  "rounded-md px-2 py-1 text-neutral-600 hover:bg-neutral-100 hover:text-neutral-900 dark:text-neutral-400 dark:hover:bg-neutral-800 dark:hover:text-neutral-100";
+  'rounded-md px-2 py-1 text-neutral-600 hover:bg-neutral-100 hover:text-neutral-900 dark:text-neutral-400 dark:hover:bg-neutral-800 dark:hover:text-neutral-100';
 
 export function Panel({
   theme,
@@ -44,7 +44,7 @@ export function Panel({
 
   const side = drawerSide(position.x, PANEL_WIDTH, window.innerWidth);
   const drawerLeft =
-    side === "right"
+    side === 'right'
       ? position.x + PANEL_WIDTH + DRAWER_GAP
       : position.x - DRAWER_WIDTH - DRAWER_GAP;
 
@@ -67,7 +67,7 @@ export function Panel({
             onClick={onToggleInspect}
             className={
               inspecting
-                ? "rounded-md bg-sky-500 px-2 py-1 font-medium text-white"
+                ? 'rounded-md bg-sky-500 px-2 py-1 font-medium text-white'
                 : iconButton
             }
           >
@@ -90,8 +90,8 @@ export function Panel({
               onClick={() => !before && onToggleBefore()}
               className={
                 before
-                  ? "bg-neutral-900 px-2 py-1 text-white dark:bg-neutral-100 dark:text-neutral-900"
-                  : "px-2 py-1 text-neutral-600 dark:text-neutral-300"
+                  ? 'bg-neutral-900 px-2 py-1 text-white dark:bg-neutral-100 dark:text-neutral-900'
+                  : 'px-2 py-1 text-neutral-600 dark:text-neutral-300'
               }
             >
               Before
@@ -102,8 +102,8 @@ export function Panel({
               onClick={() => before && onToggleBefore()}
               className={
                 !before
-                  ? "bg-neutral-900 px-2 py-1 text-white dark:bg-neutral-100 dark:text-neutral-900"
-                  : "px-2 py-1 text-neutral-600 dark:text-neutral-300"
+                  ? 'bg-neutral-900 px-2 py-1 text-white dark:bg-neutral-100 dark:text-neutral-900'
+                  : 'px-2 py-1 text-neutral-600 dark:text-neutral-300'
               }
             >
               After
@@ -116,7 +116,7 @@ export function Panel({
             onClick={onToggleTheme}
             className={iconButton}
           >
-            {theme === "dark" ? "Light" : "Dark"}
+            {theme === 'dark' ? 'Light' : 'Dark'}
           </button>
           <button
             type="button"
