@@ -174,7 +174,10 @@ export function App({ host, edits, onClose }: AppProps) {
       style={{ visibility: mode === 'capturing' ? 'hidden' : undefined }}
     >
       <div className="pointer-events-none fixed inset-0 z-[2147483647]">
-        <Overlay hovered={hovered} selected={selected} measureTo={measureTo} editVersion={editVersion} />
+        {/* While an edit drawer is open, hide the inspect overlay so the real edit is visible. */}
+        {drawerNode === null && (
+          <Overlay hovered={hovered} selected={selected} measureTo={measureTo} editVersion={editVersion} />
+        )}
         {mode === 'awaiting-click' && (
           <div
             aria-label="Click to sample a pixel"

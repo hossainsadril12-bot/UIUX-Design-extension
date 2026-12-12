@@ -496,6 +496,18 @@ describe('edit drawer and Before/After', () => {
     expect(edits.isSuspended()).toBe(false);
   });
 
+  it('hides the inspect overlay while an edit drawer is open, and shows it again on close', async () => {
+    await renderSelected();
+    const sizeLabel = () => screen.queryByText(/^\S+ × \S+$/);
+    expect(sizeLabel()).toBeTruthy();
+    fireEvent.click(screen.getByLabelText('Edit background color'));
+    expect(screen.getByText('Edit background color')).toBeTruthy();
+    expect(sizeLabel()).toBeNull();
+    key(document.body, 'Escape');
+    expect(screen.queryByText('Edit background color')).toBeNull();
+    expect(sizeLabel()).toBeTruthy();
+  });
+
   it('a transparent element still offers its background for editing (I1)', async () => {
     await renderSelected();
     fireEvent.click(screen.getByLabelText('Edit background color'));
