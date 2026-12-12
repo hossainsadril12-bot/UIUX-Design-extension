@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { getChildTarget, getParentTarget } from '../lib/element-tree';
-import { exitStep, isEditableTarget, isPeekKey, keyTarget, mapKey } from '../lib/keyboard';
+import { exitStep, isEditableTarget, isPeekKey, keyTarget, mapKey, ownsEscape } from '../lib/keyboard';
 import type { EditStore } from '../lib/style-edit';
 import { isTrusted } from '../lib/trust';
 import { themeItem, type Theme } from '../lib/theme';
@@ -25,14 +25,16 @@ export interface AppProps {
 export function App({ host, edits, onClose }: AppProps) {
   const [theme, setTheme] = useState<Theme>('dark');
   const [inspecting, setInspecting] = useState(true);
-  const { mode, picked, start, sampleAt, cancel } = usePixelPicker();
+  const { mode, picked, start, pickColor, sampleAt, cancel } = usePixelPicker();
   const { hovered, selected, setSelected } = useInspector(host, inspecting && mode === 'idle');
 
   const [measuring, setMeasuring] = useState(false);
   const [altHeld, setAltHeld] = useState(false);
   const [peek, setPeek] = useState(false);
   const [beforeToggle, setBeforeToggle] = useState(false);
-  const [drawer, setDrawer] = useState<DrawerTarget | null>(null);
+  // The drawer remembers the element it was opened for and renders only while that element
+  // is still selected, so a selection change never mounts it for the new element.
+  const [drawer, setDrawer] = useState<(DrawerTarget & { element: Element }) | null>(null);
   const before = beforeToggle || peek;
   const rootRef = useRef<HTMLDivElement>(null);
   const editVersion = useSyncExternalStore(edits.subscribe, edits.version);
@@ -84,15 +86,16 @@ export function App({ host, edits, onClose }: AppProps) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (!isTrusted(e)) return;
+      const target = keyTarget(e.composedPath(), e.target, host, rootRef.current?.getRootNode() ?? null);
+      // An open popover (font list, edits list) closes itself on Escape.
+      if (e.key === 'Escape' && ownsEscape(target)) return;
       const action = mapKey(
         {
           key: e.key,
           altKey: e.altKey,
           ctrlKey: e.ctrlKey,
           metaKey: e.metaKey,
-          targetIsEditable: isEditableTarget(
-            keyTarget(e.composedPath(), e.target, host, rootRef.current?.getRootNode() ?? null),
-          ),
+          targetIsEditable: isEditableTarget(target),
         },
         { inspecting, hasSelection: selected !== null },
       );
@@ -103,7 +106,7 @@ export function App({ host, edits, onClose }: AppProps) {
         const step = exitStep({
           picking: mode === 'awaiting-click',
           busy: mode === 'capturing',
-          drawerOpen: drawer !== null,
+          drawerOpen: drawer !== null && drawer.element === selected,
           measuring,
           inspecting,
         });
@@ -136,7 +139,7 @@ export function App({ host, edits, onClose }: AppProps) {
   };
 
   const drawerNode =
-    selected && drawer ? (
+    selected && drawer && drawer.element === selected ? (
       drawer.kind === 'typography' ? (
         <TypographyDrawer
           key={`t:${drawer.focus}:${elementId(selected)}`}
@@ -157,6 +160,7 @@ export function App({ host, edits, onClose }: AppProps) {
           edits={edits}
           editVersion={editVersion}
           locked={before}
+          pickColor={pickColor}
           onClose={() => setDrawer(null)}
         />
       )
@@ -199,8 +203,8 @@ export function App({ host, edits, onClose }: AppProps) {
             edits={edits}
             editVersion={editVersion}
             locked={before}
-            onEditTypography={(focus) => setDrawer({ kind: 'typography', focus })}
-            onEditColor={(role) => setDrawer({ kind: 'color', role })}
+            onEditTypography={(focus) => selected && setDrawer({ kind: 'typography', focus, element: selected })}
+            onEditColor={(role) => selected && setDrawer({ kind: 'color', role, element: selected })}
           />
         </Panel>
       </div>

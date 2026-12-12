@@ -23,4 +23,23 @@ describe('ColorSection edit buttons', () => {
     render(<ColorSection colors={colors} onEdit={() => {}} locked />);
     expect((screen.getByLabelText('Edit text color') as HTMLButtonElement).disabled).toBe(true);
   });
+
+  it('shows an editable Background · none row when the background is transparent (I1)', () => {
+    const onEdit = vi.fn();
+    render(<ColorSection colors={[entry('text', 'color')]} onEdit={onEdit} />);
+    const pencil = screen.getByLabelText('Edit background color');
+    expect(pencil.closest('li')?.textContent).toContain('none');
+    fireEvent.click(pencil);
+    expect(onEdit).toHaveBeenCalledWith('background');
+  });
+  it('keeps the Background row, pencil and edited mark when the edit sets alpha 0 (I1)', () => {
+    render(<ColorSection colors={[]} onEdit={() => {}} editedRoles={new Set(['background'])} />);
+    const pencil = screen.getByLabelText('Edit background color');
+    expect(pencil.closest('[data-edited]')?.getAttribute('data-edited')).toBe('true');
+  });
+  it('adds no none row in read-only use', () => {
+    render(<ColorSection colors={[]} />);
+    expect(screen.queryByLabelText('Edit background color')).toBeNull();
+    expect(screen.getByText('No visible colors on this element.')).toBeTruthy();
+  });
 });

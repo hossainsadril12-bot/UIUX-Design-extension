@@ -8,7 +8,14 @@ vi.mock('../../lib/font-status', async (orig) => ({
   hasLocalFontAccess: () => false,
 }));
 
+vi.mock('../../lib/match', async (orig) => {
+  const real = await orig<typeof import('../../lib/match')>();
+  return { ...real, findSameStyle: vi.fn(real.findSameStyle) };
+});
+
 import { googleFontStatus } from '../../lib/font-status';
+import { findSameStyle } from '../../lib/match';
+import { familiesInEdits, syncFontLinks } from '../../lib/google-fonts';
 import { createEditStore, type EditStore } from '../../lib/style-edit';
 import { TypographyDrawer } from './TypographyDrawer';
 
@@ -49,7 +56,7 @@ describe('TypographyDrawer', () => {
 
   it('applies to every element with the same text style as one group', () => {
     renderIt();
-    fireEvent.click(screen.getByRole('button', { name: /Same style · 2/ }));
+    fireEvent.click(screen.getByRole('button', { name: /^Same style/ }));
     fireEvent.keyDown(screen.getByLabelText('Size'), { key: 'ArrowUp' });
     expect(b.style.getPropertyValue('font-size')).toBe('41px');
     expect(edits.list()).toEqual([expect.objectContaining({ property: 'font-size', count: 2 })]);
@@ -77,7 +84,7 @@ describe('TypographyDrawer', () => {
     fireEvent.click(screen.getByLabelText('Font family'));
     fireEvent.change(screen.getByLabelText('Search fonts'), { target: { value: 'Lora' } });
     await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: /^Lora/ }));
+      fireEvent.click(screen.getByRole('option', { name: /^Lora/ }));
     });
     expect(a.style.getPropertyValue('font-family')).toBe('Lora, serif');
     expect(edits.changes(a)['font-family']).toBe('"Lora", serif');
@@ -88,7 +95,7 @@ describe('TypographyDrawer', () => {
     renderIt();
     fireEvent.click(screen.getByLabelText('Font family'));
     fireEvent.change(screen.getByLabelText('Search fonts'), { target: { value: 'Lora' } });
-    fireEvent.mouseEnter(screen.getByRole('button', { name: /^Lora/ }));
+    fireEvent.mouseEnter(screen.getByRole('option', { name: /^Lora/ }));
     expect(a.style.getPropertyValue('font-family')).toBe('Lora, serif');
     fireEvent.mouseLeave(screen.getByRole('listbox'));
     expect(a.style.getPropertyValue('font-family')).toBe('');
@@ -136,7 +143,7 @@ describe('TypographyDrawer locked (Before shown)', () => {
     const { rerender } = render(drawer(false));
     fireEvent.click(screen.getByLabelText('Font family'));
     fireEvent.change(screen.getByLabelText('Search fonts'), { target: { value: 'Lora' } });
-    const lora = screen.getByRole('button', { name: /^Lora/ });
+    const lora = screen.getByRole('option', { name: /^Lora/ });
     rerender(drawer(true));
     fireEvent.mouseEnter(lora);
     fireEvent.click(lora);
@@ -163,7 +170,7 @@ describe('TypographyDrawer stale pick status', () => {
     const pick = (q: string, re: RegExp) => {
       fireEvent.click(screen.getByLabelText('Font family'));
       fireEvent.change(screen.getByLabelText('Search fonts'), { target: { value: q } });
-      fireEvent.click(screen.getAllByRole('button', { name: re })[0]!);
+      fireEvent.click(screen.getAllByRole('option', { name: re })[0]!);
     };
     pick('Lora', /^Lora/);
     pick('Roboto', /^Roboto/);
@@ -174,5 +181,126 @@ describe('TypographyDrawer stale pick status', () => {
     });
     expect(screen.queryByText('Font blocked by site. Showing fallback.')).toBeNull();
     vi.mocked(googleFontStatus).mockImplementation(() => Promise.resolve('blocked'));
+  });
+});
+
+describe('TypographyDrawer hover preview restore (I3)', () => {
+  const hoverLoraThenLeave = () => {
+    fireEvent.click(screen.getByLabelText('Font family'));
+    fireEvent.change(screen.getByLabelText('Search fonts'), { target: { value: 'Lora' } });
+    fireEvent.mouseEnter(screen.getAllByRole('option', { name: /^Lora/ })[0]!);
+    fireEvent.mouseLeave(screen.getByRole('listbox'));
+  };
+
+  it('scenario A: an element edit hovered under Same style does not spread to the group', () => {
+    edits.apply(a, 'font-family', '"Inter", sans-serif');
+    renderIt();
+    fireEvent.click(screen.getByRole('button', { name: /^Same style/ }));
+    hoverLoraThenLeave();
+    expect(edits.changes(a)).toEqual({ 'font-family': '"Inter", sans-serif' });
+    expect(edits.isEdited(b)).toBe(false);
+    expect(b.style.getPropertyValue('font-family')).toBe('');
+  });
+
+  it('scenario B: hovering on This element does not split a same-style group', () => {
+    edits.applyTo([a, b], 'font-family', '"Inter", sans-serif');
+    renderIt();
+    hoverLoraThenLeave();
+    expect(edits.list()).toEqual([expect.objectContaining({ property: 'font-family', value: '"Inter", sans-serif', count: 2 })]);
+  });
+
+  it('cancels a running preview when the drawer unmounts', () => {
+    const { unmount } = renderIt();
+    fireEvent.click(screen.getByLabelText('Font family'));
+    fireEvent.change(screen.getByLabelText('Search fonts'), { target: { value: 'Lora' } });
+    fireEvent.mouseEnter(screen.getAllByRole('option', { name: /^Lora/ })[0]!);
+    unmount();
+    expect(edits.editedCount()).toBe(0);
+  });
+});
+
+describe('TypographyDrawer Google font links (I2)', () => {
+  it('adds a fonts.googleapis.com link only for a Google row, never for a page font of the same name', async () => {
+    Object.defineProperty(document, 'fonts', {
+      value: { forEach: (cb: (f: { family: string; weight: string }) => void) => cb({ family: 'Roboto', weight: '400' }), load: () => Promise.resolve([]) },
+      configurable: true,
+    });
+    const stop = edits.subscribe(() => syncFontLinks(document, familiesInEdits(edits.list())));
+    const fontLinks = () => document.head.querySelectorAll('link[href*="fonts.googleapis.com"]').length;
+    renderIt();
+    const rows = () => {
+      fireEvent.click(screen.getByLabelText('Font family'));
+      fireEvent.change(screen.getByLabelText('Search fonts'), { target: { value: 'Roboto' } });
+      return screen.getAllByRole('option', { name: /^Roboto$/ });
+    };
+    const [pageRow] = rows();
+    fireEvent.mouseEnter(pageRow!);
+    expect(edits.isEdited(a, 'font-family')).toBe(true);
+    expect(fontLinks()).toBe(0);
+    await act(async () => {
+      fireEvent.click(pageRow!);
+    });
+    expect(edits.changes(a)['font-family']).toBe('"Roboto", sans-serif');
+    expect(fontLinks()).toBe(0);
+    const googleRow = rows()[1]!;
+    fireEvent.mouseEnter(googleRow);
+    expect(fontLinks()).toBe(1);
+    stop();
+    document.head.innerHTML = '';
+  });
+});
+
+describe('TypographyDrawer focus, weight and Escape', () => {
+  it('focuses the Font family trigger when opened from the font pencil (M1)', () => {
+    render(<TypographyDrawer element={a} host={null} edits={edits} editVersion={0} locked={false} focus="font-family" onClose={onClose} />);
+    expect(document.activeElement).toBe(screen.getByLabelText('Font family'));
+  });
+
+  it('shows an odd weight such as 450 instead of a blank menu (M10)', () => {
+    a.style.fontWeight = '450';
+    renderIt();
+    expect((screen.getByLabelText('Weight') as HTMLSelectElement).value).toBe('450');
+  });
+
+  it('Esc in a text field closes the drawer on the first press (M2)', () => {
+    renderIt();
+    const size = screen.getByLabelText('Size');
+    fireEvent.change(size, { target: { value: '99' } });
+    fireEvent.keyDown(size, { key: 'Escape' });
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(a.style.getPropertyValue('font-size')).toBe('');
+  });
+
+  it('Esc on the Weight menu closes the drawer (M2)', () => {
+    renderIt();
+    fireEvent.keyDown(screen.getByLabelText('Weight'), { key: 'Escape' });
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('Esc in the font search closes only the font list (M2)', () => {
+    renderIt();
+    fireEvent.click(screen.getByLabelText('Font family'));
+    fireEvent.keyDown(screen.getByLabelText('Search fonts'), { key: 'Escape' });
+    expect(screen.queryByLabelText('Search fonts')).toBeNull();
+    expect(onClose).not.toHaveBeenCalled();
+  });
+});
+
+describe('TypographyDrawer lazy same-style scan (M6)', () => {
+  it('does not scan during the first render; the count arrives after paint', async () => {
+    vi.mocked(findSameStyle).mockClear();
+    renderIt();
+    expect(findSameStyle).not.toHaveBeenCalled();
+    expect(await screen.findByRole('button', { name: /Same style · 2/ })).toBeTruthy();
+    expect(findSameStyle).toHaveBeenCalledTimes(1);
+  });
+
+  it('scans at once when Same style is chosen before the count arrives', () => {
+    vi.mocked(findSameStyle).mockClear();
+    renderIt();
+    fireEvent.click(screen.getByRole('button', { name: /^Same style/ }));
+    expect(screen.getByRole('button', { name: /Same style · 2/ })).toBeTruthy();
+    fireEvent.keyDown(screen.getByLabelText('Size'), { key: 'ArrowUp' });
+    expect(b.style.getPropertyValue('font-size')).toBe('41px');
   });
 });

@@ -1,12 +1,14 @@
-import { useMemo, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { findSameStyle, type MatchKind } from '../../lib/match';
+import { isTrusted } from '../../lib/trust';
 
 export type Scope = 'this' | 'same';
 
 export interface DrawerProps {
   title: string;
   scope: Scope;
-  matchCount: number;
+  /** null until the same-style scan has run. */
+  matchCount: number | null;
   locked: boolean;
   resetDisabled: boolean;
   onScope: (scope: Scope) => void;
@@ -15,13 +17,31 @@ export interface DrawerProps {
   children: ReactNode;
 }
 
-/** Frozen target set: recomputed only when element, kind or scope change. */
-export function useScopeTargets(element: Element, kind: MatchKind, scope: Scope, host: Element | null): Element[] {
-  return useMemo(() => {
-    if (scope === 'this') return [element];
+export interface SameStyle {
+  /** Number of matches once the deferred scan has run, else null. */
+  count: number | null;
+  /** The frozen match set; scans on first call (for this element, kind and host) and caches. */
+  get: () => Element[];
+}
+
+/** Lazy same-style matches: no scan during render; the count is filled in after paint. */
+export function useSameStyle(element: Element, kind: MatchKind, host: Element | null): SameStyle {
+  const cache = useRef<{ element: Element; kind: MatchKind; host: Element | null; list: Element[] } | null>(null);
+  const get = useCallback(() => {
+    const c = cache.current;
+    if (c && c.element === element && c.kind === kind && c.host === host) return c.list;
     const view = element.ownerDocument.defaultView ?? window;
-    return findSameStyle(element, kind, { exclude: host, getStyle: (el) => view.getComputedStyle(el) });
-  }, [element, kind, scope, host]);
+    const list = findSameStyle(element, kind, { exclude: host, getStyle: (el) => view.getComputedStyle(el) });
+    cache.current = { element, kind, host, list };
+    return list;
+  }, [element, kind, host]);
+  const [count, setCount] = useState<number | null>(null);
+  useEffect(() => {
+    setCount(null);
+    const timer = setTimeout(() => setCount(get().length), 0);
+    return () => clearTimeout(timer);
+  }, [get]);
+  return { count, get };
 }
 
 const segment = (on: boolean) =>
@@ -31,7 +51,16 @@ const footerButton =
 
 export function Drawer({ title, scope, matchCount, locked, resetDisabled, onScope, onReset, onClose, children }: DrawerProps) {
   return (
-    <div className="flex flex-col rounded-xl border border-neutral-200 bg-white font-sans text-xs text-neutral-900 shadow-2xl dark:border-neutral-800 dark:bg-neutral-900 dark:text-neutral-100">
+    <div
+      onKeyDown={(e) => {
+        // Bubbles here after a field's own Escape handling (draft revert, blur); a popover
+        // that owns Escape (the font list) stops propagation so only it closes.
+        if (e.key === 'Escape' && isTrusted(e.nativeEvent)) {
+          e.preventDefault();
+          onClose();
+        }
+      }}
+      className="flex flex-col rounded-xl border border-neutral-200 bg-white font-sans text-xs text-neutral-900 shadow-2xl dark:border-neutral-800 dark:bg-neutral-900 dark:text-neutral-100">
       <header className="flex items-center justify-between border-b border-neutral-200 px-3 py-2 dark:border-neutral-800">
         <span className="text-[13px] font-semibold">{title}</span>
         <button type="button" aria-label="Close drawer" onClick={onClose} className="h-7 w-7 rounded-md text-neutral-500 hover:bg-neutral-100 dark:hover:bg-neutral-800">
@@ -46,7 +75,7 @@ export function Drawer({ title, scope, matchCount, locked, resetDisabled, onScop
             This element
           </button>
           <button type="button" aria-pressed={scope === 'same'} disabled={locked} onClick={() => onScope('same')} className={segment(scope === 'same')}>
-            {`Same style · ${matchCount}`}
+            {matchCount === null ? 'Same style' : `Same style · ${matchCount}`}
           </button>
         </div>
         <div className="flex gap-2">

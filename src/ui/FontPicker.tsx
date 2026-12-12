@@ -1,7 +1,8 @@
 // src/ui/FontPicker.tsx
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { cleanFamilyName } from '../lib/edit-values';
 import { searchGoogleFonts } from '../lib/google-fonts';
+import { useDismiss } from './useDismiss';
 
 export type FontSourceOption = 'page' | 'google' | 'local';
 
@@ -16,6 +17,7 @@ export interface FontPickerProps {
   localFamilies: string[] | null;
   canListLocal: boolean;
   disabled: boolean;
+  autoFocus?: boolean;
   onPreview: (option: FontOption | null) => void;
   onPick: (option: FontOption) => void;
   onListLocal: () => void;
@@ -24,8 +26,9 @@ export interface FontPickerProps {
 const CAP = 20;
 const SOURCE_LABEL: Record<FontSourceOption, string> = { page: 'page', google: 'Google', local: 'local' };
 
+// Names the font field cannot write (for example non-Latin names) are hidden, not listed as dead rows.
 const filter = (names: string[], q: string) =>
-  names.filter((n) => n.toLowerCase().includes(q)).slice(0, CAP);
+  names.filter((n) => cleanFamilyName(n) !== null && n.toLowerCase().includes(q)).slice(0, CAP);
 
 export function FontPicker({
   current,
@@ -33,12 +36,16 @@ export function FontPicker({
   localFamilies,
   canListLocal,
   disabled,
+  autoFocus,
   onPreview,
   onPick,
   onListLocal,
 }: FontPickerProps) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
+  const rootRef = useRef<HTMLDivElement>(null);
+  const onPreviewRef = useRef(onPreview);
+  onPreviewRef.current = onPreview;
   const q = query.trim().toLowerCase();
 
   const groups: { title: string; options: FontOption[] }[] = [
@@ -61,10 +68,19 @@ export function FontPicker({
     close();
   };
 
+  // A trusted pointer press outside the picker closes the list and ends any preview.
+  useDismiss(rootRef, open, () => {
+    onPreviewRef.current(null);
+    setOpen(false);
+    setQuery('');
+  });
+
   const row = (option: FontOption, text: string) => (
     <button
       key={`${option.source}:${option.family}`}
       type="button"
+      role="option"
+      aria-selected={false}
       aria-label={text}
       onMouseEnter={() => onPreview(option)}
       onClick={() => pick(option)}
@@ -76,12 +92,26 @@ export function FontPicker({
   );
 
   return (
-    <div className="relative">
+    <div
+      ref={rootRef}
+      className="relative"
+      data-own-escape={open ? '' : undefined}
+      onKeyDown={(e) => {
+        // Escape belongs to the open list: close it only, not the drawer around it.
+        if (open && e.key === 'Escape') {
+          e.preventDefault();
+          e.stopPropagation();
+          onPreview(null);
+          close();
+        }
+      }}
+    >
       <button
         type="button"
         aria-label="Font family"
         aria-expanded={open}
         disabled={disabled}
+        autoFocus={autoFocus}
         onClick={() => (open ? close() : setOpen(true))}
         className="flex h-[30px] w-full items-center justify-between rounded-md border border-neutral-200 bg-white px-2 text-xs font-semibold disabled:opacity-60 dark:border-neutral-700 dark:bg-neutral-950"
       >
@@ -100,10 +130,6 @@ export function FontPicker({
                 if (e.key === 'Enter' && first) {
                   e.preventDefault();
                   pick(first);
-                } else if (e.key === 'Escape') {
-                  e.preventDefault();
-                  onPreview(null);
-                  close();
                 }
               }}
               className="h-[30px] w-full rounded-md border border-neutral-200 bg-white px-2 text-xs outline-none focus:outline focus:outline-2 focus:outline-sky-500 dark:border-neutral-700 dark:bg-neutral-950"
