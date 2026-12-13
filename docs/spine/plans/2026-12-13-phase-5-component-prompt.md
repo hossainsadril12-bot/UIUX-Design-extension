@@ -84,7 +84,7 @@ Spec: `docs/spine/specs/2026-12-10-phase-5-component-prompt-design.md` (approved
 | `src/lib/download.ts` | Blob download | `downloadText(filename, text, mime, container)` |
 | `src/lib/theme.ts` (modify) | prefs | adds `promptTargetItem`, `codeFormatItem` |
 | `src/ui/useCapture.ts` | capture lifecycle | `useCapture(scope, selected, host, editVersion, pageRequest, delayMs?): CaptureState` |
-| `src/ui/sections/CopyUISection.tsx` | Copy UI section | `CopyUISection({ selected, host, editVersion, delayMs? })` |
+| `src/ui/sections/CopyUISection.tsx` | Copy UI section (collapsed by default; captures only while open) | `CopyUISection({ selected, host, editVersion, delayMs?, defaultOpen? })` |
 | `src/ui/sections/CopyActions.tsx` | tabs, dropdowns, actions | `CopyActions({ capture: Capture \| null })` |
 | `src/ui/App.tsx` (modify) | wiring | renders `<CopyUISection>` after `<Details>` |
 | `test-pages/component-prompt.html` | manual QA page | n/a |
@@ -4376,8 +4376,8 @@ git commit -m "feat: render the component prompt for three targets, element and 
   - `type CaptureScope = 'element' | 'page'`
   - `type CaptureState = { status: 'idle' } | { status: 'working' } | { status: 'done'; capture: Capture } | { status: 'too-large'; count: number } | { status: 'error' }`
   - `useCapture(scope: CaptureScope, selected: Element | null, host: HTMLElement, editVersion: number, pageRequest: number, delayMs?: number): CaptureState` (element scope: captures the selection `delayMs` (default 300) after it or an edit changes; page scope: captures `host.ownerDocument` each time `pageRequest` goes up; a stale result is ignored)
-  - `interface CopyUISectionProps { selected: Element | null; host: HTMLElement; editVersion: number; delayMs?: number }`
-  - `CopyUISection(props: CopyUISectionProps)`: a `Section` titled "Copy UI" with a "Capture scope" group ("Selected element", "Whole page", `aria-pressed`) and one status line (Task 12 adds the actions under it)
+  - `interface CopyUISectionProps { selected: Element | null; host: HTMLElement; editVersion: number; delayMs?: number; defaultOpen?: boolean }`
+  - `CopyUISection(props: CopyUISectionProps)`: a `Section` titled "Copy UI" that starts **collapsed** (owner decision 2026-12-13: nothing is captured while it is closed). A header button "Show" / "Hide" (`aria-expanded`) opens it. Open, it has a "Capture scope" group ("Selected element", "Whole page", `aria-pressed`) and one status line (Task 12 adds the actions under it)
 
 - [ ] **Step 1: Write the failing tests**
 
@@ -4528,8 +4528,35 @@ afterEach(() => {
 const scopeButton = (name: string) => screen.getByRole('button', { name });
 
 describe('CopyUISection', () => {
+  it('starts collapsed and captures nothing until opened with a trusted click', async () => {
+    vi.mocked(runCapture).mockResolvedValue({ ok: true, capture: sampleCapture() });
+    render(<CopyUISection selected={card} host={host} editVersion={0} delayMs={0} />);
+    const toggle = screen.getByRole('button', { name: 'Show' });
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    expect(screen.queryByRole('group', { name: 'Capture scope' })).toBeNull();
+    await act(async () => {});
+    expect(runCapture).not.toHaveBeenCalled();
+    vi.mocked(isTrusted).mockReturnValueOnce(false);
+    fireEvent.click(toggle);
+    expect(screen.queryByRole('group', { name: 'Capture scope' })).toBeNull();
+    fireEvent.click(toggle);
+    expect(screen.getByRole('button', { name: 'Hide' }).getAttribute('aria-expanded')).toBe('true');
+    expect(await screen.findByText('10 elements')).toBeTruthy();
+  });
+
+  it('stops capturing when closed again', async () => {
+    vi.mocked(runCapture).mockResolvedValue({ ok: true, capture: sampleCapture() });
+    const { rerender } = render(<CopyUISection selected={card} host={host} editVersion={0} delayMs={0} defaultOpen />);
+    expect(await screen.findByText('10 elements')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Hide' }));
+    vi.mocked(runCapture).mockClear();
+    rerender(<CopyUISection selected={card} host={host} editVersion={1} delayMs={0} />);
+    await act(async () => {});
+    expect(runCapture).not.toHaveBeenCalled();
+  });
+
   it('shows a hint until something is selected', () => {
-    render(<CopyUISection selected={null} host={host} editVersion={0} delayMs={0} />);
+    render(<CopyUISection selected={null} host={host} editVersion={0} delayMs={0} defaultOpen />);
     expect(screen.getByRole('heading', { name: 'Copy UI' })).toBeTruthy();
     expect(scopeButton('Selected element').getAttribute('aria-pressed')).toBe('true');
     expect(scopeButton('Whole page').getAttribute('aria-pressed')).toBe('false');
@@ -4538,14 +4565,14 @@ describe('CopyUISection', () => {
 
   it('shows the element count of the selected element', async () => {
     vi.mocked(runCapture).mockResolvedValue({ ok: true, capture: sampleCapture() });
-    render(<CopyUISection selected={card} host={host} editVersion={0} delayMs={0} />);
+    render(<CopyUISection selected={card} host={host} editVersion={0} delayMs={0} defaultOpen />);
     expect(screen.getByText('Capturing…')).toBeTruthy();
     expect(await screen.findByText('10 elements')).toBeTruthy();
   });
 
   it('warns when the element is over the limit', async () => {
     vi.mocked(runCapture).mockResolvedValue({ ok: false, reason: 'too-large', count: 5001 });
-    render(<CopyUISection selected={card} host={host} editVersion={0} delayMs={0} />);
+    render(<CopyUISection selected={card} host={host} editVersion={0} delayMs={0} defaultOpen />);
     expect((await screen.findByRole('alert')).textContent).toBe(
       'Over 5,000 elements. Select a smaller part (↓ moves to a child).',
     );
@@ -4553,13 +4580,13 @@ describe('CopyUISection', () => {
 
   it('says when the capture failed', async () => {
     vi.mocked(runCapture).mockRejectedValue(new Error('boom'));
-    render(<CopyUISection selected={card} host={host} editVersion={0} delayMs={0} />);
+    render(<CopyUISection selected={card} host={host} editVersion={0} delayMs={0} defaultOpen />);
     expect(await screen.findByText('Could not capture this page.')).toBeTruthy();
   });
 
   it('captures the whole page on a trusted click and shows elements and sections', async () => {
     vi.mocked(runCapture).mockResolvedValue({ ok: true, capture: samplePageCapture() });
-    render(<CopyUISection selected={null} host={host} editVersion={0} delayMs={0} />);
+    render(<CopyUISection selected={null} host={host} editVersion={0} delayMs={0} defaultOpen />);
     fireEvent.click(scopeButton('Whole page'));
     expect(scopeButton('Whole page').getAttribute('aria-pressed')).toBe('true');
     expect(await screen.findByText('5 elements · 2 sections')).toBeTruthy();
@@ -4568,7 +4595,7 @@ describe('CopyUISection', () => {
 
   it('ignores untrusted clicks', async () => {
     vi.mocked(isTrusted).mockReturnValue(false);
-    render(<CopyUISection selected={null} host={host} editVersion={0} delayMs={0} />);
+    render(<CopyUISection selected={null} host={host} editVersion={0} delayMs={0} defaultOpen />);
     fireEvent.click(scopeButton('Whole page'));
     await act(async () => {});
     expect(scopeButton('Whole page').getAttribute('aria-pressed')).toBe('false');
@@ -4579,7 +4606,7 @@ describe('CopyUISection', () => {
     vi.mocked(runCapture).mockImplementation(async (target) =>
       ({ ok: true, capture: target.scope === 'page' ? samplePageCapture() : sampleCapture() }),
     );
-    render(<CopyUISection selected={card} host={host} editVersion={0} delayMs={0} />);
+    render(<CopyUISection selected={card} host={host} editVersion={0} delayMs={0} defaultOpen />);
     fireEvent.click(scopeButton('Whole page'));
     expect(await screen.findByText('5 elements · 2 sections')).toBeTruthy();
     fireEvent.click(scopeButton('Selected element'));
@@ -4681,6 +4708,8 @@ export interface CopyUISectionProps {
   editVersion: number;
   /** Delay before an element capture, in ms. Tests pass 0. */
   delayMs?: number;
+  /** Starts open. The panel leaves it closed, so nothing is captured until the user opens it. */
+  defaultOpen?: boolean;
 }
 
 const counted = (n: number, one: string, many: string) => `${formatNumber(n)} ${n === 1 ? one : many}`;
@@ -4726,10 +4755,26 @@ function ScopeButton({ pressed, onClick, children }: { pressed: boolean; onClick
   );
 }
 
-export function CopyUISection({ selected, host, editVersion, delayMs }: CopyUISectionProps) {
+export function CopyUISection({ selected, host, editVersion, delayMs, defaultOpen = false }: CopyUISectionProps) {
+  const [open, setOpen] = useState(defaultOpen);
   const [scope, setScope] = useState<CaptureScope>('element');
   const [pageRequest, setPageRequest] = useState(0);
-  const state = useCapture(scope, selected, host, editVersion, pageRequest, delayMs);
+  // Closed: no selection and no page request reach the hook, so nothing is captured.
+  const state = useCapture(scope, open ? selected : null, host, editVersion, open ? pageRequest : 0, delayMs);
+
+  const toggle = (e: MouseEvent) => {
+    if (isTrusted(e.nativeEvent)) setOpen((v) => !v);
+  };
+  const toggleButton = (
+    <button
+      type="button"
+      aria-expanded={open}
+      onClick={toggle}
+      className="rounded px-1.5 py-0.5 text-[11px] font-medium text-sky-600 hover:bg-neutral-100 dark:text-sky-400 dark:hover:bg-neutral-800"
+    >
+      {open ? 'Hide' : 'Show'}
+    </button>
+  );
 
   const chooseElement = (e: MouseEvent) => {
     if (isTrusted(e.nativeEvent)) setScope('element');
@@ -4742,7 +4787,9 @@ export function CopyUISection({ selected, host, editVersion, delayMs }: CopyUISe
   };
 
   return (
-    <Section title="Copy UI">
+    <Section title="Copy UI" action={toggleButton}>
+      {open && (
+      <>
       <div role="group" aria-label="Capture scope" className="mb-2 flex gap-1 rounded-md bg-neutral-100 p-0.5 dark:bg-neutral-800">
         <ScopeButton pressed={scope === 'element'} onClick={chooseElement}>
           Selected element
@@ -4752,6 +4799,8 @@ export function CopyUISection({ selected, host, editVersion, delayMs }: CopyUISe
         </ScopeButton>
       </div>
       {statusLine(state)}
+      </>
+      )}
     </Section>
   );
 }
@@ -5390,7 +5439,7 @@ and add this test to its `describe`:
 ```tsx
   it('keeps the actions disabled while the element is over the limit', async () => {
     vi.mocked(runCapture).mockResolvedValue({ ok: false, reason: 'too-large', count: 5001 });
-    render(<CopyUISection selected={card} host={host} editVersion={0} delayMs={0} />);
+    render(<CopyUISection selected={card} host={host} editVersion={0} delayMs={0} defaultOpen />);
     await screen.findByRole('alert');
     expect((screen.getByRole('button', { name: 'Copy prompt' }) as HTMLButtonElement).disabled).toBe(true);
     expect((screen.getByRole('button', { name: 'Download .md' }) as HTMLButtonElement).disabled).toBe(true);
@@ -5751,7 +5800,7 @@ No "TBD", "TODO", "similar to Task N" or "add error handling" steps. Every test 
 - A split section's parts are named "<section> part N" (unless a part has its own name); the split section's own box styles are not in the output.
 - Colours in state rules are taken as written in the stylesheet; a named colour (`red`) or `var()` that cannot be resolved stays as text and is not a token.
 - A whole-page part lists only the classes first used in it; a part that reuses earlier classes says so ("Also uses classes defined in earlier sections").
-- Element capture runs 300 ms after a selection or edit, so the actions are ready for a trusted click (clipboard and downloads need the click's user activation).
+- Element capture runs 300 ms after a selection or edit, so the actions are ready for a trusted click (clipboard and downloads need the click's user activation). Owner decision 2026-12-13: Copy UI starts collapsed and captures only while it is open, so normal inspecting costs nothing extra.
 - The confirmation stays 2.5 s (longer than the 1.2 s "Copied" of a single value, because it carries a count).
 - Custom element tags (`pl-badge`) are kept as-is in HTML and JSX.
 - Firefox download behaviour and the default-style frame are confirmed only in manual QA (step 68).
