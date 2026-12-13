@@ -16,6 +16,11 @@ import { PickerSection } from './sections/PickerSection';
 import { useInspector } from './useInspector';
 import { usePixelPicker } from './usePixelPicker';
 
+// Saved preferences are a convenience. When the extension is reloaded or updated, the old
+// content script stays on open tabs and its storage calls reject ("Extension context
+// invalidated"). The panel keeps working; the preference is just not saved.
+const ignoreStorageError = () => {};
+
 export type DrawerTarget = { kind: 'typography'; focus: TypeProp } | { kind: 'color'; role: EditableColorRole };
 
 export interface AppProps {
@@ -42,6 +47,10 @@ export function App({ host, edits, onClose }: AppProps) {
   const [altHeld, setAltHeld] = useState(false);
   const [peek, setPeek] = useState(false);
   const [beforeToggle, setBeforeToggle] = useState(false);
+  // While the pointer is on the panel, or a panel field has focus, the user is editing:
+  // hide the inspect overlay so the real result on the page is visible.
+  const [pointerOnPanel, setPointerOnPanel] = useState(false);
+  const [fieldFocused, setFieldFocused] = useState(false);
   // The drawer remembers the element it was opened for and renders only while that element
   // is still selected, so a selection change never mounts it for the new element.
   const [drawer, setDrawer] = useState<(DrawerTarget & { element: Element }) | null>(null);
@@ -76,6 +85,17 @@ export function App({ host, edits, onClose }: AppProps) {
     };
   }, []);
 
+  // A focused field keeps the overlay hidden while typing, but moving the pointer on the
+  // page means inspecting again. Inspect clicks do not blur the field, so watch the pointer.
+  useEffect(() => {
+    if (!fieldFocused) return;
+    const move = (e: MouseEvent) => {
+      if (isTrusted(e) && !e.composedPath().includes(host)) setFieldFocused(false);
+    };
+    window.addEventListener('mousemove', move, true);
+    return () => window.removeEventListener('mousemove', move, true);
+  }, [fieldFocused, host]);
+
   useEffect(() => {
     edits.setSuspended(before);
   }, [edits, before]);
@@ -95,10 +115,10 @@ export function App({ host, edits, onClose }: AppProps) {
     selected && hovered && hovered !== selected && (measuring || altHeld) ? hovered : null;
 
   useEffect(() => {
-    void themeItem.getValue().then(setTheme);
+    void themeItem.getValue().then(setTheme, ignoreStorageError);
     void colorFormatItem.getValue().then((f) => {
       if (isColorFormat(f)) setColorFormat(f);
-    });
+    }, ignoreStorageError);
   }, []);
 
   useEffect(() => {
@@ -152,13 +172,13 @@ export function App({ host, edits, onClose }: AppProps) {
 
   const changeColorFormat = (format: ColorFormat) => {
     setColorFormat(format);
-    void colorFormatItem.setValue(format);
+    void colorFormatItem.setValue(format).catch(ignoreStorageError);
   };
 
   const toggleTheme = () => {
     const next: Theme = theme === 'dark' ? 'light' : 'dark';
     setTheme(next);
-    void themeItem.setValue(next);
+    void themeItem.setValue(next).catch(ignoreStorageError);
   };
 
   const drawerNode =
@@ -200,8 +220,8 @@ export function App({ host, edits, onClose }: AppProps) {
       style={{ visibility: mode === 'capturing' ? 'hidden' : undefined }}
     >
       <div className="pointer-events-none fixed inset-0 z-[2147483647]">
-        {/* While an edit drawer is open, hide the inspect overlay so the real edit is visible. */}
-        {drawerNode === null && (
+        {/* While editing (drawer open, pointer on the panel or a field focused), hide the inspect overlay. */}
+        {drawerNode === null && !pointerOnPanel && !fieldFocused && (
           <Overlay hovered={hovered} selected={selected} measureTo={measureTo} editVersion={editVersion} />
         )}
         {mode === 'awaiting-click' && (
@@ -213,35 +233,44 @@ export function App({ host, edits, onClose }: AppProps) {
             }}
           />
         )}
-        <Panel
-          theme={theme}
-          onToggleTheme={toggleTheme}
-          inspecting={inspecting}
-          measuring={measuring}
-          before={before}
-          onToggleInspect={() => setInspecting((v) => !v)}
-          onToggleBefore={() => setBeforeToggle((v) => !v)}
-          onClose={onClose}
-          footer={<PanelFooter edits={edits} selected={selected} locked={before} />}
-          drawer={drawerNode}
+        <div
+          data-testid="panel-area"
+          className="contents"
+          onMouseEnter={(e) => isTrusted(e.nativeEvent) && setPointerOnPanel(true)}
+          onMouseLeave={(e) => isTrusted(e.nativeEvent) && setPointerOnPanel(false)}
+          onFocus={(e) => isTrusted(e.nativeEvent) && setFieldFocused(isEditableTarget(e.target))}
+          onBlur={(e) => isTrusted(e.nativeEvent) && setFieldFocused(false)}
         >
-          <PickerSection picked={picked} mode={mode} onPick={() => void start()} />
-          <Details
-            hovered={hovered}
-            selected={selected}
-            onSelect={setSelected}
-            edits={edits}
-            editVersion={editVersion}
-            locked={before}
-            onOpenFont={() => selected && setDrawer({ kind: 'typography', focus: 'font-family', element: selected })}
-            typeScope={typeScope}
-            onTypeScope={setTypeScope}
-            typeSame={typeSame}
-            onEditColor={(role) => selected && setDrawer({ kind: 'color', role, element: selected })}
-            colorFormat={colorFormat}
-            onColorFormat={changeColorFormat}
-          />
-        </Panel>
+          <Panel
+            theme={theme}
+            onToggleTheme={toggleTheme}
+            inspecting={inspecting}
+            measuring={measuring}
+            before={before}
+            onToggleInspect={() => setInspecting((v) => !v)}
+            onToggleBefore={() => setBeforeToggle((v) => !v)}
+            onClose={onClose}
+            footer={<PanelFooter edits={edits} selected={selected} locked={before} />}
+            drawer={drawerNode}
+          >
+            <PickerSection picked={picked} mode={mode} onPick={() => void start()} />
+            <Details
+              hovered={hovered}
+              selected={selected}
+              onSelect={setSelected}
+              edits={edits}
+              editVersion={editVersion}
+              locked={before}
+              onOpenFont={() => selected && setDrawer({ kind: 'typography', focus: 'font-family', element: selected })}
+              typeScope={typeScope}
+              onTypeScope={setTypeScope}
+              typeSame={typeSame}
+              onEditColor={(role) => selected && setDrawer({ kind: 'color', role, element: selected })}
+              colorFormat={colorFormat}
+              onColorFormat={changeColorFormat}
+            />
+          </Panel>
+        </div>
       </div>
     </div>
   );

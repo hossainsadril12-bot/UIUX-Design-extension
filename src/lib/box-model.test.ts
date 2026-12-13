@@ -26,7 +26,17 @@ describe('getBoxModel', () => {
       margin: { top: 4, right: 8, bottom: 4, left: 8 },
       border: { top: 1, right: 1, bottom: 1, left: 1 },
       padding: { top: 10, right: 10, bottom: 10, left: 10 },
+      radius: { topLeft: 0, topRight: 0, bottomRight: 0, bottomLeft: 0 },
     });
+  });
+  it('reads each corner radius, takes the first of an elliptical pair and resolves % against the width', () => {
+    const rounded = fakeStyle({
+      'border-top-left-radius': '12px',
+      'border-top-right-radius': '8px 4px',
+      'border-bottom-right-radius': '50%',
+      'border-bottom-left-radius': '',
+    });
+    expect(getBoxModel(rounded, rect).radius).toEqual({ topLeft: 12, topRight: 8, bottomRight: 100, bottomLeft: 0 });
   });
   it('treats missing values as 0', () => {
     expect(getBoxModel(fakeStyle({}), rect).margin).toEqual({ top: 0, right: 0, bottom: 0, left: 0 });

@@ -14,6 +14,7 @@ const box = (padding = { top: 12, right: 24, bottom: 12, left: 24 }): BoxModel =
   margin: { top: 16, right: 0, bottom: 16, left: 0 },
   border: { top: 0, right: 0, bottom: 0, left: 0 },
   padding,
+  radius: { topLeft: 6, topRight: 6, bottomRight: 6, bottomLeft: 6 },
 });
 const flex: LayoutInfo = { display: 'flex', kind: 'flex', label: 'flex row', rowGap: 8, columnGap: 8 };
 const block: LayoutInfo = { display: 'block', kind: 'other', label: 'block', rowGap: 0, columnGap: 0 };
@@ -36,6 +37,29 @@ const renderIt = (over: Partial<Parameters<typeof LayoutSection>[0]> = {}) =>
   render(<LayoutSection element={el} box={box()} layout={flex} rootFontSize={16} gaps={[]} edits={edits} {...over} />);
 
 describe('LayoutSection', () => {
+  it('shows four corner radius fields, and editing one writes that corner only', () => {
+    renderIt();
+    for (const c of ['top left', 'top right', 'bottom right', 'bottom left']) {
+      expect((screen.getByLabelText(`radius ${c}`) as HTMLInputElement).value).toBe('6');
+    }
+    const tl = screen.getByLabelText('radius top left');
+    fireEvent.change(tl, { target: { value: '20' } });
+    fireEvent.keyDown(tl, { key: 'Enter' });
+    expect(el.style.getPropertyValue('border-top-left-radius')).toBe('20px');
+    expect(edits.changes(el)).toEqual({ 'border-top-left-radius': '20px' });
+  });
+
+  it('Reset in the Layout section also resets radius edits', () => {
+    const { rerender } = renderIt();
+    const br = screen.getByLabelText('radius bottom right');
+    fireEvent.keyDown(br, { key: 'ArrowUp' });
+    expect(edits.isEdited(el, 'border-bottom-right-radius')).toBe(true);
+    // The app re-renders on every edit; do the same here so Reset sees it.
+    rerender(<LayoutSection element={el} box={box()} layout={flex} rootFontSize={16} gaps={[]} edits={edits} />);
+    fireEvent.click(screen.getByText('Reset'));
+    expect(edits.isEdited(el)).toBe(false);
+  });
+
   it('shows size and layout label, two padding fields and four margin fields', () => {
     renderIt();
     expect(screen.getByText('176 × 44 · flex row')).toBeTruthy();

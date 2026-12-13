@@ -31,6 +31,12 @@ describe('parseLength', () => {
 });
 
 describe('clampSpacing and allowsNegative', () => {
+  it('never lets a corner radius go below 0', () => {
+    expect(allowsNegative('border-top-left-radius')).toBe(false);
+    expect(clampSpacing('border-bottom-right-radius', -5)).toBe(0);
+    expect(SPACING_PROPS).toContain('border-bottom-left-radius');
+  });
+
   it('allows negative values for margin only', () => {
     expect(allowsNegative('margin-left')).toBe(true);
     expect(allowsNegative('padding-left')).toBe(false);
@@ -65,8 +71,8 @@ describe('nudge', () => {
   });
 });
 
-it('lists the ten spacing properties', () => {
-  expect(SPACING_PROPS).toHaveLength(10);
+it('lists the ten spacing properties and the four corner radii', () => {
+  expect(SPACING_PROPS).toHaveLength(14);
 });
 
 describe('createEditStore', () => {
@@ -166,6 +172,22 @@ describe('buildCss', () => {
 
   it('is empty without changes', () => {
     expect(buildCss({}, current)).toBe('');
+  });
+
+  it('collapses corner radius edits into one border-radius line', () => {
+    const radii = (p: string) => (p.endsWith('-radius') ? '4px' : current(p));
+    expect(buildCss({ 'border-top-left-radius': '12px' }, radii)).toBe('border-radius: 12px 4px 4px;');
+    expect(
+      buildCss(
+        {
+          'border-top-left-radius': '8px',
+          'border-top-right-radius': '8px',
+          'border-bottom-right-radius': '8px',
+          'border-bottom-left-radius': '8px',
+        },
+        radii,
+      ),
+    ).toBe('border-radius: 8px;');
   });
 
   it('collapses padding with current values for unchanged sides (spec example)', () => {

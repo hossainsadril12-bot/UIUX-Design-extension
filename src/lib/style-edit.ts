@@ -8,7 +8,19 @@ export type SpacingProp =
   | 'margin-bottom'
   | 'margin-left'
   | 'row-gap'
-  | 'column-gap';
+  | 'column-gap'
+  | 'border-top-left-radius'
+  | 'border-top-right-radius'
+  | 'border-bottom-right-radius'
+  | 'border-bottom-left-radius';
+
+/** Corner radius longhands in shorthand order: top-left, top-right, bottom-right, bottom-left. */
+export const RADIUS_PROPS = [
+  'border-top-left-radius',
+  'border-top-right-radius',
+  'border-bottom-right-radius',
+  'border-bottom-left-radius',
+] as const;
 
 export const SPACING_PROPS: readonly SpacingProp[] = [
   'padding-top',
@@ -21,6 +33,7 @@ export const SPACING_PROPS: readonly SpacingProp[] = [
   'margin-left',
   'row-gap',
   'column-gap',
+  ...RADIUS_PROPS,
 ];
 
 const LENGTH = /^\s*(-?(?:\d+\.?\d*|\.\d+))\s*(px|rem)?\s*$/i;
@@ -336,6 +349,12 @@ export function buildCss(changes: Record<string, string>, current: (property: st
     if (!sides.some((p) => p in changes)) continue;
     lines.push(`${box}: ${collapseSides(sides.map(valueOf) as [string, string, string, string])};`);
     for (const p of sides) done.add(p);
+  }
+
+  if (RADIUS_PROPS.some((p) => p in changes)) {
+    // border-radius shorthand takes corners in the same order as edges take sides.
+    lines.push(`border-radius: ${collapseSides(RADIUS_PROPS.map(valueOf) as [string, string, string, string])};`);
+    for (const p of RADIUS_PROPS) done.add(p);
   }
 
   if ('row-gap' in changes || 'column-gap' in changes) {

@@ -28,12 +28,20 @@ export interface RectLike {
 }
 
 /** width/height are the border-box size in CSS px. */
+export interface Corners {
+  topLeft: number;
+  topRight: number;
+  bottomRight: number;
+  bottomLeft: number;
+}
+
 export interface BoxModel {
   width: number;
   height: number;
   margin: Edges;
   border: Edges;
   padding: Edges;
+  radius: Corners;
 }
 
 export type LayoutKind = 'flex' | 'grid' | 'other';

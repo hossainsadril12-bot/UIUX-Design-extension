@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { copyText } from '../../lib/clipboard';
 import { SIDE_ORDER, type Side, type SiblingGap } from '../../lib/measure';
-import { buildCss, SPACING_PROPS, type EditStore, type SpacingProp } from '../../lib/style-edit';
+import { buildCss, RADIUS_PROPS, SPACING_PROPS, type EditStore, type SpacingProp } from '../../lib/style-edit';
 import type { BoxModel, LayoutInfo } from '../../lib/types';
 import { edgesShorthand, formatNumber, formatPx, pxToRem } from '../../lib/units';
 import { CopyValue } from '../CopyValue';
@@ -21,6 +21,13 @@ export interface LayoutSectionProps {
 const ARROW: Record<Side, string> = { top: '↑', bottom: '↓', right: '→', left: '←' };
 const EDGE_SIDES = ['top', 'right', 'bottom', 'left'] as const;
 const PREFIX = { top: 'T', right: 'R', bottom: 'B', left: 'L' } as const;
+// Shorthand order, matching RADIUS_PROPS.
+const CORNERS = [
+  { key: 'topLeft', label: 'top left', glyph: '⌜' },
+  { key: 'topRight', label: 'top right', glyph: '⌝' },
+  { key: 'bottomRight', label: 'bottom right', glyph: '⌟' },
+  { key: 'bottomLeft', label: 'bottom left', glyph: '⌞' },
+] as const;
 
 const footerButton =
   'h-9 flex-1 rounded-md border border-neutral-300 bg-white font-medium disabled:opacity-40 dark:border-neutral-700 dark:bg-neutral-950';
@@ -31,7 +38,7 @@ function Label({ children }: { children: ReactNode }) {
 
 export function LayoutSection({ element, box, layout, rootFontSize, gaps, edits, disabled }: LayoutSectionProps) {
   const [eachSide, setEachSide] = useState(false);
-  const { padding, margin, border } = box;
+  const { padding, margin, border, radius } = box;
   const differ = padding.left !== padding.right || padding.top !== padding.bottom;
   const fourPadding = eachSide || differ;
 
@@ -111,6 +118,13 @@ export function LayoutSection({ element, box, layout, rootFontSize, gaps, edits,
           </div>
         </div>
       )}
+
+      <div className="mb-4">
+        <Label>Radius</Label>
+        <div className="grid grid-cols-2 gap-1.5">
+          {CORNERS.map((c, i) => field(RADIUS_PROPS[i]!, `radius ${c.label}`, radius[c.key], c.glyph))}
+        </div>
+      </div>
 
       {hasBorder && (
         <div className="mb-4 flex items-center gap-2">

@@ -1,15 +1,15 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const prefs = vi.hoisted(() => ({ format: 'hex' as string, saved: [] as string[] }));
+const prefs = vi.hoisted(() => ({ format: 'hex' as string, saved: [] as string[], invalidated: false }));
+// After the extension is reloaded, an old content script's storage calls reject.
+const stored = <T,>(value: () => T) =>
+  prefs.invalidated ? Promise.reject(new Error('Extension context invalidated.')) : Promise.resolve(value());
 vi.mock('../lib/theme', () => ({
-  themeItem: { getValue: () => Promise.resolve('dark'), setValue: () => Promise.resolve() },
+  themeItem: { getValue: () => stored(() => 'dark'), setValue: () => stored(() => undefined) },
   colorFormatItem: {
-    getValue: () => Promise.resolve(prefs.format),
-    setValue: (v: string) => {
-      prefs.saved.push(v);
-      return Promise.resolve();
-    },
+    getValue: () => stored(() => prefs.format),
+    setValue: (v: string) => stored(() => void prefs.saved.push(v)),
   },
 }));
 
@@ -56,6 +56,7 @@ beforeEach(() => {
   vi.mocked(isTrusted).mockReturnValue(true);
   prefs.format = 'hex';
   prefs.saved = [];
+  prefs.invalidated = false;
   // happy-dom has no FontFaceSet; real browsers do.
   Object.defineProperty(document, 'fonts', { value: { forEach: () => {} }, configurable: true });
   capture.impl = () => Promise.resolve({ r: 1, g: 2, b: 3, a: 1 });
@@ -76,6 +77,29 @@ const key = (target: EventTarget, k: string) =>
       new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true, composed: true }),
     );
   });
+
+describe('App storage after the extension is reloaded', () => {
+  it('keeps working without unhandled rejections when storage calls fail', async () => {
+    prefs.invalidated = true;
+    const unhandled = vi.fn();
+    window.addEventListener('unhandledrejection', unhandled);
+    process.on('unhandledRejection', unhandled);
+    try {
+      await act(async () => {
+        render(<App host={host} edits={createEditStore()} onClose={onClose} />, { container: host });
+      });
+      await act(async () => {
+        fireEvent.click(screen.getByText('Light'));
+      });
+      await new Promise((r) => setTimeout(r, 0));
+      expect(screen.getByText('Dark')).toBeTruthy();
+      expect(unhandled).not.toHaveBeenCalled();
+    } finally {
+      window.removeEventListener('unhandledrejection', unhandled);
+      process.off('unhandledRejection', unhandled);
+    }
+  });
+});
 
 describe('App key handling', () => {
   it('does not toggle inspect for a key typed in an input inside a shadow root', async () => {
@@ -615,6 +639,50 @@ describe('edit drawer and Before/After', () => {
     expect(sizeLabel()).toBeNull();
     key(document.body, 'Escape');
     expect(screen.queryByText('Edit background color')).toBeNull();
+    expect(sizeLabel()).toBeTruthy();
+  });
+
+  it('hides the inspect overlay while the pointer is over the panel, and shows it again on leave', async () => {
+    await renderSelected();
+    const sizeLabel = () => screen.queryByText(/^\S+ × \S+$/);
+    const panel = screen.getByTestId('panel-area');
+    expect(sizeLabel()).toBeTruthy();
+    fireEvent.mouseOver(panel);
+    expect(sizeLabel()).toBeNull();
+    fireEvent.mouseOut(panel);
+    expect(sizeLabel()).toBeTruthy();
+  });
+
+  it('keeps the overlay hidden while a panel field has focus, even after the pointer leaves', async () => {
+    await renderSelected();
+    const sizeLabel = () => screen.queryByText(/^\S+ × \S+$/);
+    const panel = screen.getByTestId('panel-area');
+    const field = screen.getByLabelText('margin top');
+    fireEvent.mouseOver(panel);
+    fireEvent.focus(field);
+    fireEvent.mouseOut(panel);
+    expect(sizeLabel()).toBeNull();
+    fireEvent.blur(field);
+    expect(sizeLabel()).toBeTruthy();
+  });
+
+  it('shows the overlay again when the pointer moves on the page, even if a panel field kept focus', async () => {
+    const { el } = await renderSelected();
+    const sizeLabel = () => screen.queryByText(/^\S+ × \S+$/);
+    const panel = screen.getByTestId('panel-area');
+    fireEvent.mouseOver(panel);
+    fireEvent.focus(screen.getByLabelText('margin top'));
+    fireEvent.mouseOut(panel);
+    expect(sizeLabel()).toBeNull();
+    fireEvent.mouseMove(el);
+    expect(sizeLabel()).toBeTruthy();
+  });
+
+  it('ignores untrusted pointer events over the panel', async () => {
+    await renderSelected();
+    const sizeLabel = () => screen.queryByText(/^\S+ × \S+$/);
+    vi.mocked(isTrusted).mockReturnValue(false);
+    fireEvent.mouseOver(screen.getByTestId('panel-area'));
     expect(sizeLabel()).toBeTruthy();
   });
 
