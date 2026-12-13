@@ -1,5 +1,9 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+vi.mock('../lib/clipboard', () => ({ copyText: vi.fn(() => Promise.resolve(true)) }));
+
+import { copyText } from '../lib/clipboard';
 import { Details } from './Details';
 import { createEditStore } from '../lib/style-edit';
 
@@ -57,5 +61,21 @@ describe('Details', () => {
     render(<Details hovered={null} selected={child} onSelect={onSelect} edits={createEditStore()} editVersion={0} locked={false} {...callbacks} />);
     fireEvent.wheel(screen.getByRole('navigation', { name: 'Element path' }), { deltaY: -10 });
     expect(onSelect).toHaveBeenCalledTimes(1);
+  });
+
+  it('Copy styles copies the selected element as one CSS rule in the chosen colour format', async () => {
+    const btn = document.createElement('button');
+    btn.className = 'btn primary';
+    btn.textContent = 'Go';
+    btn.style.color = 'rgb(255, 0, 0)';
+    btn.style.padding = '8px 16px';
+    document.body.appendChild(btn);
+    render(<Details hovered={null} selected={btn} onSelect={() => {}} edits={createEditStore()} editVersion={0} locked={false} {...callbacks} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Copy styles' }));
+    await screen.findByText('Copied');
+    const text = vi.mocked(copyText).mock.calls.at(-1)?.[0] ?? '';
+    expect(text.startsWith('.btn {')).toBe(true);
+    expect(text).toContain('  color: #ff0000;');
+    expect(text).toContain('  padding: 8px 16px;');
   });
 });

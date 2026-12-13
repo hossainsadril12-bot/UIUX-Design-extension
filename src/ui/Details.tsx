@@ -1,4 +1,6 @@
-import { useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { copyText } from '../lib/clipboard';
+import { cssSelectorFor, elementCss } from '../lib/element-css';
 import { elementLabel, getChildTarget, getParentTarget } from '../lib/element-tree';
 import { createInspectDeps, inspectElement } from '../lib/inspect';
 import { siblingGaps, type SiblingGap } from '../lib/measure';
@@ -42,6 +44,34 @@ export const elementId = (el: Element) => {
   }
   return id;
 };
+
+/** Copies the element's own look (colours in the chosen format) as one CSS rule. */
+function CopyStyles({ element, format }: { element: Element; format: ColorFormat }) {
+  const [copied, setCopied] = useState(false);
+  useEffect(() => {
+    if (!copied) return;
+    const timer = setTimeout(() => setCopied(false), 1200);
+    return () => clearTimeout(timer);
+  }, [copied]);
+  const copy = async () => {
+    const view = element.ownerDocument.defaultView ?? window;
+    const css = elementCss(view.getComputedStyle(element), cssSelectorFor(element), format);
+    if (await copyText(css)) setCopied(true);
+  };
+  return (
+    <div className="flex justify-end px-3 pb-2">
+      <button
+        type="button"
+        aria-label="Copy styles"
+        title="Copy this element's CSS (text, colours, spacing, border, radius, shadow, layout)"
+        onClick={() => void copy()}
+        className="rounded-md border border-neutral-200 bg-white px-2 py-1 text-[11px] font-medium hover:border-neutral-400 dark:border-neutral-700 dark:bg-neutral-950"
+      >
+        {copied ? 'Copied' : 'Copy styles'}
+      </button>
+    </div>
+  );
+}
 
 type Result = { data: InspectData; gaps: SiblingGap[] } | { error: string } | null;
 
@@ -105,6 +135,7 @@ export function Details({
   return (
     <>
       <Breadcrumb crumbs={data.crumbs} onSelect={onSelect} onWheelStep={step} />
+      <CopyStyles element={data.element} format={colorFormat} />
       <ColorSection
         colors={data.colors}
         format={colorFormat}

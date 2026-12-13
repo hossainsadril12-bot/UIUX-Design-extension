@@ -37,6 +37,38 @@ const renderIt = (over: Partial<Parameters<typeof LayoutSection>[0]> = {}) =>
   render(<LayoutSection element={el} box={box()} layout={flex} rootFontSize={16} gaps={[]} edits={edits} {...over} />);
 
 describe('LayoutSection', () => {
+  it('shows W and H with the rendered size', () => {
+    renderIt();
+    expect((screen.getByLabelText('width') as HTMLInputElement).value).toBe('176');
+    expect((screen.getByLabelText('height') as HTMLInputElement).value).toBe('44');
+  });
+
+  it('a content-box element gets width minus padding and border, so it renders at the typed size', () => {
+    el.style.border = '2px solid red';
+    renderIt({ box: { ...box(), border: { top: 2, right: 2, bottom: 2, left: 2 } } });
+    const w = screen.getByLabelText('width');
+    fireEvent.change(w, { target: { value: '200' } });
+    fireEvent.keyDown(w, { key: 'Enter' });
+    // 200 - 24 - 24 padding - 2 - 2 border
+    expect(el.style.getPropertyValue('width')).toBe('148px');
+    expect(el.style.getPropertyPriority('width')).toBe('important');
+  });
+
+  it('a border-box element gets the typed size as is', () => {
+    el.style.boxSizing = 'border-box';
+    renderIt();
+    const h = screen.getByLabelText('height');
+    fireEvent.change(h, { target: { value: '60' } });
+    fireEvent.keyDown(h, { key: 'Enter' });
+    expect(el.style.getPropertyValue('height')).toBe('60px');
+  });
+
+  it('disables W and H for inline elements, which ignore them', () => {
+    renderIt({ layout: { ...block, display: 'inline', label: 'inline' } });
+    expect((screen.getByLabelText('width') as HTMLInputElement).disabled).toBe(true);
+    expect((screen.getByLabelText('height') as HTMLInputElement).disabled).toBe(true);
+  });
+
   it('shows four corner radius fields, and editing one writes that corner only', () => {
     renderIt();
     for (const c of ['top left', 'top right', 'bottom right', 'bottom left']) {

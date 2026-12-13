@@ -71,8 +71,10 @@ describe('nudge', () => {
   });
 });
 
-it('lists the ten spacing properties and the four corner radii', () => {
-  expect(SPACING_PROPS).toHaveLength(14);
+it('lists the ten spacing properties, the four corner radii, width and height', () => {
+  expect(SPACING_PROPS).toHaveLength(16);
+  expect(SPACING_PROPS).toContain('width');
+  expect(clampSpacing('height', -3)).toBe(0);
 });
 
 describe('createEditStore', () => {

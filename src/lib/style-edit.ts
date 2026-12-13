@@ -12,7 +12,9 @@ export type SpacingProp =
   | 'border-top-left-radius'
   | 'border-top-right-radius'
   | 'border-bottom-right-radius'
-  | 'border-bottom-left-radius';
+  | 'border-bottom-left-radius'
+  | 'width'
+  | 'height';
 
 /** Corner radius longhands in shorthand order: top-left, top-right, bottom-right, bottom-left. */
 export const RADIUS_PROPS = [
@@ -34,6 +36,8 @@ export const SPACING_PROPS: readonly SpacingProp[] = [
   'row-gap',
   'column-gap',
   ...RADIUS_PROPS,
+  'width',
+  'height',
 ];
 
 const LENGTH = /^\s*(-?(?:\d+\.?\d*|\.\d+))\s*(px|rem)?\s*$/i;
@@ -332,7 +336,8 @@ export function createEditStore(): EditStore {
 
 const SIDES = ['top', 'right', 'bottom', 'left'] as const;
 
-function collapseSides([t, r, b, l]: [string, string, string, string]): string {
+/** Shortest CSS shorthand for four edge (or corner) values in top, right, bottom, left order. */
+export function collapseSides([t, r, b, l]: [string, string, string, string]): string {
   if (t === r && r === b && b === l) return t;
   if (t === b && r === l) return `${t} ${r}`;
   if (r === l) return `${t} ${r} ${b}`;

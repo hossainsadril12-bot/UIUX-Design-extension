@@ -60,6 +60,25 @@ export function LayoutSection({ element, box, layout, rootFontSize, gaps, edits,
   );
 
   const view = element.ownerDocument.defaultView ?? window;
+  // W and H show the rendered (border-box) size. A content-box element gets width/height
+  // minus its padding and border, so it renders at exactly the typed size.
+  const contentBox = view.getComputedStyle(element).getPropertyValue('box-sizing') !== 'border-box';
+  const extraX = contentBox ? padding.left + padding.right + border.left + border.right : 0;
+  const extraY = contentBox ? padding.top + padding.bottom + border.top + border.bottom : 0;
+  const inline = layout.display === 'inline';
+  const sizeField = (property: 'width' | 'height', label: string, value: number, extra: number) => (
+    <SpacingField
+      key={property}
+      label={property}
+      property={property}
+      value={value}
+      edited={edits.isEdited(element, property)}
+      rootFontSize={rootFontSize}
+      prefix={label}
+      onCommit={(px) => edits.apply(element, property, `${formatNumber(Math.max(0, px - extra))}px`)}
+      disabled={disabled || inline}
+    />
+  );
   const spacingChanges = Object.fromEntries(
     Object.entries(edits.changes(element)).filter(([p]) => (SPACING_PROPS as readonly string[]).includes(p)),
   );
@@ -73,6 +92,14 @@ export function LayoutSection({ element, box, layout, rootFontSize, gaps, edits,
       <div className="-mt-7 mb-3 flex justify-end gap-2 font-mono text-[11px] text-neutral-600 dark:text-neutral-300">
         <span>{`${formatNumber(box.width)} × ${formatNumber(box.height)} · ${layout.label}`}</span>
         {edits.isEdited(element) && <span className="font-sans text-sky-600 dark:text-sky-400">edited</span>}
+      </div>
+
+      <div className="mb-4">
+        <Label>{inline ? 'Size (inline elements ignore width and height)' : 'Size'}</Label>
+        <div className="flex gap-1.5">
+          {sizeField('width', 'W', box.width, extraX)}
+          {sizeField('height', 'H', box.height, extraY)}
+        </div>
       </div>
 
       <div className="mb-4">
