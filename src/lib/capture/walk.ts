@@ -1,4 +1,4 @@
-import { countSvgDescendants } from './assets';
+import { countSvgDescendants, isKeptSvgElement } from './assets';
 import { collapseWhitespace, keptAttributes, tagOf } from './identity';
 import type { CaptureChild, CaptureDeps, CaptureNode, NodeKind } from './types';
 
@@ -29,7 +29,7 @@ export type WalkResult =
   | { ok: false; count: number };
 
 export function kindOf(el: Element): NodeKind {
-  if (el.namespaceURI === SVG_NS) return 'svg';
+  if (el.namespaceURI === SVG_NS) return isKeptSvgElement(el) ? 'svg' : 'placeholder';
   const tag = tagOf(el);
   if (tag === 'img') return 'img';
   if (PLACEHOLDER_TAGS.has(tag)) return 'placeholder';
@@ -38,6 +38,7 @@ export function kindOf(el: Element): NodeKind {
 
 export function isSkipped(el: Element, deps: SkipDeps): boolean {
   if (SKIPPED_TAGS.has(tagOf(el)) || deps.isExcluded(el)) return true;
+  if (el.namespaceURI === SVG_NS && !isKeptSvgElement(el)) return true;
   return deps.getStyle(el).getPropertyValue('display').trim() === 'none';
 }
 

@@ -31,7 +31,8 @@ const TEXT_ONLY_TAGS = new Set(['title', 'desc', 'metadata']);
 
 const isAnimationToLink = (el: Element): boolean => {
   if (!ANIMATION_TAGS.has(el.localName.toLowerCase())) return false;
-  const target = (el.getAttribute('attributeName') ?? el.getAttribute('attributename') ?? '').trim().toLowerCase();
+  const named = Array.from(el.attributes).find((a) => a.name.toLowerCase() === 'attributename');
+  const target = (named?.value ?? '').trim().toLowerCase();
   return target === 'href' || target.endsWith(':href');
 };
 

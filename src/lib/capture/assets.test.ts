@@ -131,6 +131,16 @@ describe('svgTree hostile content (final review, Important 1)', () => {
     expect(depth).toBe(SVG_MAX_DEPTH + 1);
   });
 
+  it('drops a set element whose ATTRIBUTENAME is upper case (round 2 B)', () => {
+    const svg = make('svg');
+    const a = svg.appendChild(make('a', { href: '#x' }));
+    a.appendChild(make('set', { ATTRIBUTENAME: 'href', to: 'javascript:alert(5)' }));
+    a.appendChild(make('animate', { AttributeName: 'XLINK:HREF', values: 'javascript:alert(6)' }));
+    const out = html(svg);
+    expect(out).not.toMatch(/<set|<animate|javascript:/i);
+    expect(out).toContain('href="#x"');
+  });
+
   it('keeps ordinary icon elements', () => {
     const svg = make('svg');
     const defs = svg.appendChild(make('defs'));

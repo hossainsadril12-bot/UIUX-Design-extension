@@ -1,4 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { jsxTree } from '../codegen/jsx';
+import { renderHtmlTree } from '../codegen/html';
 import { testDeps } from './test-deps';
 import type { CaptureDeps, CaptureNode } from './types';
 import { captureTree, countElements, type Describe, type Look } from './walk';
@@ -120,6 +122,40 @@ describe('captureTree', () => {
     expect(result.count).toBeGreaterThan(5000);
     // A small SVG still counts its shapes, so the number is honest.
     expect(countElements(byId('root'), testDeps(), 6000)).toBe(5003);
+  });
+
+  it('never writes a bare SVG-namespace iframe, meta or embed placed in the page (round 2 A)', () => {
+    document.body.innerHTML = '<div id="root"><p>ok</p></div>';
+    const NS = 'http://www.w3.org/2000/svg';
+    const attrs: Record<string, [string, string]> = {
+      iframe: ['src', 'data:text/html,<script>alert(6)</script>'],
+      meta: ['http-equiv', 'refresh'],
+      embed: ['src', 'https://evil.example/x'],
+    };
+    for (const [tag, [k, v]] of Object.entries(attrs)) {
+      const el = document.createElementNS(NS, tag);
+      el.setAttribute(k, v);
+      byId('root').appendChild(el);
+    }
+    const { root } = capture('root');
+    const out = [renderHtmlTree(root), jsxTree(root)].join('\n');
+    expect(out).not.toMatch(/<(iframe|meta|embed)|refresh|alert/i);
+    expect(out).toContain('ok');
+    // The same elements selected as the capture root become placeholders, not tags.
+    for (const tag of Object.keys(attrs)) {
+      const el = document.createElementNS(NS, tag);
+      el.setAttribute('src', 'https://evil.example/x');
+      byId('root').appendChild(el);
+      el.id = `r-${tag}`;
+      const rootNode = capture(`r-${tag}`).root;
+      expect(rootNode.kind).toBe('placeholder');
+      expect([renderHtmlTree(rootNode), jsxTree(rootNode)].join('\n')).not.toMatch(/<(iframe|meta|embed)/i);
+    }
+  });
+
+  it('still captures a selected inner SVG shape as svg', () => {
+    document.body.innerHTML = '<svg><path id="p" d="M0 0"></path></svg>';
+    expect(capture('p').root.kind).toBe('svg');
   });
 
   it('tells describe the kind, whether it is the root, and whether it has children or text', () => {
