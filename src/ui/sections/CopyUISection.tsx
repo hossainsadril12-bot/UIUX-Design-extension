@@ -25,6 +25,8 @@ function statusLine(state: CaptureState): ReactNode {
       return <p className={muted}>Select an element (↑ / ↓ moves to the parent or child), or capture the whole page.</p>;
     case 'working':
       return <p className={muted}>Capturing…</p>;
+    case 'waiting':
+      return <p className={muted}>Move the pointer off the element to capture.</p>;
     case 'error':
       return <p className="text-[11px] text-red-600 dark:text-red-400">Could not capture this page.</p>;
     case 'too-large':

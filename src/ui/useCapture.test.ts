@@ -2,8 +2,10 @@ import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('../lib/capture/run', () => ({ runCapture: vi.fn() }));
+vi.mock('../lib/trust', () => ({ isTrusted: vi.fn(() => true) }));
 
 import { runCapture } from '../lib/capture/run';
+import { isTrusted } from '../lib/trust';
 import { sampleCapture, samplePageCapture } from '../lib/capture/test-fixtures';
 import type { CaptureResult } from '../lib/capture/types';
 import { useCapture, type CaptureScope } from './useCapture';
@@ -174,5 +176,91 @@ describe('useCapture', () => {
     rerender({ scope: 'element', selected: null, editVersion: 0, pageRequest: 0 });
     expect(seen.filter((s) => s.el === b).map((s) => s.status)).not.toContain('done');
     expect(seen.filter((s) => s.el === null).map((s) => s.status)).not.toContain('done');
+  });
+
+  describe('hovered element', () => {
+    let hovered: boolean;
+    const renderHovered = (selected: Element | null = a) =>
+      renderHook((p: Props) => useCapture(p.scope, p.selected, host, p.editVersion, p.pageRequest, 300, () => hovered), {
+        initialProps: { scope: 'element', selected, editVersion: 0, pageRequest: 0 } as Props,
+      });
+
+    beforeEach(() => {
+      hovered = true;
+      vi.mocked(isTrusted).mockReturnValue(true);
+      vi.mocked(runCapture).mockResolvedValue({ ok: true, capture: sampleCapture() });
+    });
+
+    it('waits while the pointer is over the element, then captures after it leaves', async () => {
+      const { result } = renderHovered();
+      await act(() => vi.advanceTimersByTimeAsync(1000));
+      expect(result.current).toEqual({ status: 'waiting' });
+      expect(runCapture).not.toHaveBeenCalled();
+      hovered = false;
+      act(() => {
+        a.dispatchEvent(new Event('pointerleave'));
+      });
+      expect(result.current).toEqual({ status: 'working' });
+      await act(() => vi.advanceTimersByTimeAsync(300));
+      expect(runCapture).toHaveBeenCalledWith({ scope: 'element', element: a }, host);
+      expect(result.current.status).toBe('done');
+    });
+
+    it('also starts when the pointer moves outside the element, but not while it moves inside', async () => {
+      a.innerHTML = '<span id="inner"></span>';
+      renderHovered();
+      await act(() => vi.advanceTimersByTimeAsync(1000));
+      act(() => {
+        document.getElementById('inner')!.dispatchEvent(new Event('pointermove', { bubbles: true }));
+      });
+      await act(() => vi.advanceTimersByTimeAsync(1000));
+      expect(runCapture).not.toHaveBeenCalled();
+      act(() => {
+        b.dispatchEvent(new Event('pointermove', { bubbles: true }));
+      });
+      await act(() => vi.advanceTimersByTimeAsync(300));
+      expect(runCapture).toHaveBeenCalledTimes(1);
+    });
+
+    it('ignores an untrusted pointer event', async () => {
+      vi.mocked(isTrusted).mockReturnValue(false);
+      const { result } = renderHovered();
+      await act(() => vi.advanceTimersByTimeAsync(1000));
+      act(() => {
+        a.dispatchEvent(new Event('pointerleave'));
+      });
+      await act(() => vi.advanceTimersByTimeAsync(1000));
+      expect(result.current).toEqual({ status: 'waiting' });
+      expect(runCapture).not.toHaveBeenCalled();
+    });
+
+    it('removes its listeners when the inputs change or the hook unmounts', async () => {
+      const add = vi.spyOn(a, 'addEventListener');
+      const remove = vi.spyOn(a, 'removeEventListener');
+      const docRemove = vi.spyOn(document, 'removeEventListener');
+      const { unmount } = renderHovered();
+      await act(() => vi.advanceTimersByTimeAsync(10));
+      expect(add).toHaveBeenCalledWith('pointerleave', expect.any(Function));
+      unmount();
+      expect(remove).toHaveBeenCalledWith('pointerleave', add.mock.calls[0]![1]);
+      expect(docRemove).toHaveBeenCalledWith('pointermove', expect.any(Function));
+      hovered = false;
+      a.dispatchEvent(new Event('pointerleave'));
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(runCapture).not.toHaveBeenCalled();
+    });
+
+    it('captures straight away when the element is not hovered', async () => {
+      hovered = false;
+      renderHovered();
+      await act(() => vi.advanceTimersByTimeAsync(300));
+      expect(runCapture).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not wait for a whole-page capture', async () => {
+      renderHook(() => useCapture('page', null, host, 0, 1, 300, () => true));
+      await act(() => vi.advanceTimersByTimeAsync(0));
+      expect(runCapture).toHaveBeenCalledWith({ scope: 'page', doc: document }, host);
+    });
   });
 });

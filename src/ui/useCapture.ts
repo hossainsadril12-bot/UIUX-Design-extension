@@ -1,20 +1,31 @@
 import { useEffect, useState } from 'react';
 import { runCapture, type CaptureTarget } from '../lib/capture/run';
 import type { Capture } from '../lib/capture/types';
+import { isTrusted } from '../lib/trust';
 
 export type CaptureScope = 'element' | 'page';
 
 export type CaptureState =
   | { status: 'idle' }
   | { status: 'working' }
+  | { status: 'waiting' }
   | { status: 'done'; capture: Capture }
   | { status: 'too-large'; count: number }
   | { status: 'error' };
 
+/** True while the pointer is over the element. Hover styles would otherwise be captured as its normal style. */
+export function isPointerOver(el: Element): boolean {
+  try {
+    return el.matches(':hover');
+  } catch {
+    return false;
+  }
+}
+
 /**
  * Element scope: captures the selection a short delay after it (or an edit) changes, so moving
  * through the tree with ↑ / ↓ does not capture every step. Page scope: captures the document each
- * time pageRequest goes up. A result that arrives after the inputs changed is dropped.
+ * time pageRequest goes up. An element under the pointer is not captured until the pointer leaves it. A result that arrives after the inputs changed is dropped.
  */
 export function useCapture(
   scope: CaptureScope,
@@ -23,6 +34,7 @@ export function useCapture(
   editVersion: number,
   pageRequest: number,
   delayMs = 300,
+  isHovered: (el: Element) => boolean = isPointerOver,
 ): CaptureState {
   // Only the inputs of the current scope can start a capture.
   const element = scope === 'element' ? selected : null;
@@ -47,23 +59,50 @@ export function useCapture(
     }
     const chosen = target;
     let live = true;
-    put({ status: 'working' });
-    const timer = setTimeout(
-      () => {
-        runCapture(chosen, host).then(
-          (result) => {
-            if (!live) return;
-            put(result.ok ? { status: 'done', capture: result.capture } : { status: 'too-large', count: result.count });
-          },
-          () => {
-            if (live) put({ status: 'error' });
-          },
-        );
-      },
-      scope === 'element' ? delayMs : 0,
-    );
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let stopWaiting = () => {};
+    const start = () => {
+      put({ status: 'working' });
+      timer = setTimeout(
+        () => {
+          runCapture(chosen, host).then(
+            (result) => {
+              if (!live) return;
+              put(result.ok ? { status: 'done', capture: result.capture } : { status: 'too-large', count: result.count });
+            },
+            () => {
+              if (live) put({ status: 'error' });
+            },
+          );
+        },
+        scope === 'element' ? delayMs : 0,
+      );
+    };
+    if (scope === 'element' && element && isHovered(element)) {
+      // The pointer is still on the element, so its computed style is the hover style. Wait for it to leave.
+      put({ status: 'waiting' });
+      const doc = element.ownerDocument;
+      const go = (e: Event) => {
+        if (!isTrusted(e)) return;
+        stopWaiting();
+        start();
+      };
+      const onMove = (e: Event) => {
+        if (e.target instanceof Node && element.contains(e.target)) return;
+        go(e);
+      };
+      element.addEventListener('pointerleave', go);
+      doc.addEventListener('pointermove', onMove);
+      stopWaiting = () => {
+        element.removeEventListener('pointerleave', go);
+        doc.removeEventListener('pointermove', onMove);
+      };
+    } else {
+      start();
+    }
     return () => {
       live = false;
+      stopWaiting();
       clearTimeout(timer);
     };
   }, [scope, element, version, request, host, delayMs]);

@@ -45,6 +45,23 @@ const tick = () => act(() => new Promise<void>((r) => setTimeout(r, 5)));
 const scopeButton = (name: string) => screen.getByRole('button', { name });
 
 describe('CopyUISection', () => {
+  it('asks the user to move the pointer off a hovered element, then captures', async () => {
+    vi.mocked(runCapture).mockResolvedValue({ ok: true, capture: sampleCapture() });
+    let hovered = true;
+    card.matches = (selector: string) => selector === ':hover' && hovered;
+    render(<CopyUISection selected={card} host={host} editVersion={0} delayMs={0} defaultOpen />);
+    await tick();
+    expect(screen.getByText('Move the pointer off the element to capture.')).toBeTruthy();
+    expect(runCapture).not.toHaveBeenCalled();
+    hovered = false;
+    act(() => {
+      card.dispatchEvent(new Event('pointerleave'));
+    });
+    await tick();
+    expect(runCapture).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText('Move the pointer off the element to capture.')).toBeNull();
+  });
+
   it('starts collapsed and captures nothing until opened with a trusted click', async () => {
     vi.mocked(runCapture).mockResolvedValue({ ok: true, capture: sampleCapture() });
     render(<CopyUISection selected={card} host={host} editVersion={0} delayMs={0} />);
