@@ -7,6 +7,7 @@ import {
   formatNumber,
   formatSize,
   goalBlock,
+  inline,
   overviewBlock,
   pageOverviewBlock,
   statesBlock,
@@ -45,7 +46,7 @@ function pagePrompt(capture: Capture, target: PromptTarget): string {
       ...(reused.length > 0 ? [`Also uses classes defined in earlier sections: ${reused.map((n) => `\`.${n}\``).join(', ')}.`] : []),
     ].join(' ');
     return [
-      `## ${i + 5}. Section ${i + 1}: ${part.name}`,
+      `## ${i + 5}. Section ${i + 1}: ${inline(part.name)}`,
       intro,
       structureBlock(part, '### Structure'),
       stylesBlock(own, '### Styles'),

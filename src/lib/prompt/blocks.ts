@@ -6,7 +6,9 @@ import { PROMPT_TARGET_LABELS, type PromptTarget } from './targets';
 
 export const formatNumber = (n: number): string => n.toLocaleString('en-US');
 export const formatSize = (width: number, height: number): string => `${formatNumber(width)} × ${formatNumber(height)} px`;
-const cell = (text: string) => text.replace(/\|/g, '\\|');
+/** Untrusted text on one line: every whitespace run (newlines included) becomes one space. */
+export const inline = (text: string): string => text.replace(/\s+/g, ' ').trim();
+const cell = (text: string) => inline(text).replace(/\|/g, '\\|');
 const list = (values: readonly string[]) => (values.length === 0 ? 'None.' : values.map((v) => `\`${v}\``).join(', '));
 
 /** A fenced code block whose fence is longer than any backtick run inside. */
@@ -88,7 +90,7 @@ export function tokensBlock(tokens: DesignTokens, heading: string): string {
             (c) => `| \`${c.hex}\` | \`${c.oklch}\` | ${c.variable ? `\`${c.variable}\`` : '—'} | ${c.uses} |`,
           ),
         ];
-  const fonts = tokens.fonts.length === 0 ? ['None.'] : tokens.fonts.map((f) => `- ${f.family}: ${f.weights.join(', ')}`);
+  const fonts = tokens.fonts.length === 0 ? ['None.'] : tokens.fonts.map((f) => `- ${inline(f.family)}: ${f.weights.join(', ')}`);
   return [
     heading, '', '### Colors', '', ...colors, '', '### Fonts', '', ...fonts, '',
     '### Spacing', '', list(tokens.spacing), '', '### Radii', '', list(tokens.radii), '', '### Shadows', '', list(tokens.shadows),
@@ -107,7 +109,7 @@ export function fontsBlock(fonts: readonly FontToken[], heading: string): string
     heading,
     '',
     ...fonts.flatMap((f) => [
-      `- **${f.family}**: weights ${f.weights.join(', ')}; source: ${SOURCE_LABELS[f.source]}`,
+      `- **${inline(f.family)}**: weights ${f.weights.join(', ')}; source: ${SOURCE_LABELS[f.source]}`,
       ...(f.googleHref ? [`  - Google Fonts: \`<link rel="stylesheet" href="${f.googleHref}">\``] : []),
     ]),
   ].join('\n');
@@ -156,7 +158,7 @@ export function assetsBlock(part: CapturePart, heading: string): string {
   const backgrounds = new Set<string>();
   walkNodes(part.root, (node) => {
     if (node.image) images.push({ node, image: node.image });
-    for (const url of node.backgroundUrls) backgrounds.add(url);
+    for (const url of node.backgroundUrls) backgrounds.add(inline(url));
   });
   if (svgs.length + images.length + backgrounds.size === 0) return [heading, '', 'No SVGs or images.'].join('\n');
   const lines = [heading, ''];
@@ -177,7 +179,7 @@ export function assetsBlock(part: CapturePart, heading: string): string {
       const alt = node.attrs.find(([name]) => name === 'alt')?.[1];
       const where = node.className ? ` (\`.${node.className}\`)` : '';
       lines.push(
-        `- ${image.src}: natural ${formatSize(image.naturalWidth, image.naturalHeight)}, shown at ${formatSize(image.width, image.height)}${where}${alt ? `, alt "${alt}"` : ''}`,
+        `- ${image.src}: natural ${formatSize(image.naturalWidth, image.naturalHeight)}, shown at ${formatSize(image.width, image.height)}${where}${alt ? `, alt "${inline(alt).replace(/"/g, '\\"')}"` : ''}`,
       );
     }
     lines.push('');
@@ -199,7 +201,7 @@ export function fidelityBlock(capture: Capture, heading: string): string {
   if (capture.blockedSheets.length > 0) {
     lines.push(
       '- These stylesheets could not be read (cross-origin). Their hover and focus states are missing and must be inferred from the design:',
-      ...capture.blockedSheets.map((href) => `  - ${href}`),
+      ...capture.blockedSheets.map((href) => `  - ${inline(href)}`),
     );
   } else {
     lines.push('- Every stylesheet was readable.');
