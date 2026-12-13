@@ -50,11 +50,24 @@ const ATTR_NAME = /^[A-Za-z_:][-\w:.]*$/;
 const JSX_ATTR_NAME = /^[A-Za-z_][\w-]*$/;
 /** What JSX accepts as a tag name. Namespaced editor tags (inkscape:, rdf:) do not match. */
 const JSX_TAG_NAME = /^[A-Za-z][A-Za-z0-9]*$/;
+/** Tags each captured HTML attribute may be written on in JSX (global attributes are allowed everywhere). */
+const TAG_ATTRIBUTES: Record<string, readonly string[]> = {
+  alt: ['img', 'area', 'input'],
+  src: ['img', 'source', 'video', 'audio', 'iframe', 'embed', 'track', 'input', 'script'],
+  type: ['input', 'button', 'source', 'embed', 'link', 'script', 'style', 'ol', 'a', 'object'],
+  placeholder: ['input', 'textarea'],
+  href: ['a', 'area', 'link', 'base'],
+};
+const allowedOn = (tag: string, attr: string): boolean => {
+  const tags = TAG_ATTRIBUTES[attr];
+  return tags === undefined || tags.includes(tag);
+};
 const classProp = (className: string) => (className ? ` className={styles.${className}}` : '');
-const attrsJsx = (attrs: readonly [string, string][], svg: boolean) =>
+const attrsJsx = (attrs: readonly [string, string][], svg: boolean, tag = '') =>
   attrs
     .flatMap(([n, v]) => {
       if (!ATTR_NAME.test(n)) return [];
+      if (!svg && !allowedOn(tag, n)) return [];
       const name = jsxAttrName(n, svg);
       if (name === null || !JSX_ATTR_NAME.test(name)) return [];
       // React types tabIndex as a number, so an integer value is written as one.
@@ -86,18 +99,23 @@ function nodeJsx(node: CaptureNode, depth: number): string[] {
       `${pad}<div${classProp(node.className)} data-placeholder="${node.tag}">{/* ${node.tag} placeholder, ${node.geometry.width}×${node.geometry.height} px */}</div>`,
     ];
   }
-  const open = `${pad}<${node.tag}${classProp(node.className)}${attrsJsx(node.attrs, false)}`;
-  if (VOID_TAGS.has(node.tag) || node.children.length === 0) return [`${open} />`];
+  // JSX has no name for a custom element (or any tag with a dash): it is written as a div that records the name.
+  const customName = JSX_TAG_NAME.test(node.tag) ? null : node.tag;
+  if (customName !== null && !/^[a-z][a-z0-9-]*$/.test(customName)) return [];
+  const tag = customName === null ? node.tag : 'div';
+  const marker = customName === null ? '' : ` data-element="${customName}"`;
+  const open = `${pad}<${tag}${classProp(node.className)}${marker}${attrsJsx(node.attrs, false, tag)}`;
+  if (VOID_TAGS.has(tag) || node.children.length === 0) return [`${open} />`];
   if (isInlineContent(node)) {
     const inner = node.children
       .map((c) => (c.type === 'text' ? jsxText(c.text) : nodeJsx(c.node, 0).map((l) => l.trim()).join('')))
       .join('');
-    return [`${open}>${inner}</${node.tag}>`];
+    return [`${open}>${inner}</${tag}>`];
   }
   return [
     `${open}>`,
     ...node.children.flatMap((c) => (c.type === 'element' ? nodeJsx(c.node, depth + 1) : [])),
-    `${pad}</${node.tag}>`,
+    `${pad}</${tag}>`,
   ];
 }
 

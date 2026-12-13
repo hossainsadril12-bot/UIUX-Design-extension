@@ -88,6 +88,27 @@ describe('generated React code compiles', () => {
     expect(typeCheck(renderJsx(capture), renderCssModule(capture))).toBe('');
   }, 60_000);
 
+  it('custom elements and attributes that JSX does not allow on a tag', () => {
+    const capture = sampleCapture();
+    const root = capture.parts[0];
+    if (!root) throw new Error('sample capture has no part');
+    root.root = makeNode({
+      tag: 'div',
+      className: 'c1',
+      attrs: [['placeholder', 'Name'], ['alt', 'x'], ['src', 'https://example.com/a.png'], ['role', 'group'], ['title', 'T']],
+      children: [
+        { type: 'element', node: makeNode({ tag: 'my-widget', className: 'c2', attrs: [['type', 'x']] }) },
+        { type: 'element', node: makeNode({ tag: 'input', attrs: [['placeholder', 'Name'], ['type', 'text']] }) },
+        { type: 'element', node: makeNode({ tag: 'a', attrs: [['href', 'https://example.com/']], children: [{ type: 'text', text: 'go' }] }) },
+      ],
+    });
+    const jsx = renderJsx(capture);
+    expect(jsx).not.toContain('<my-widget');
+    expect(jsx).toContain('data-element="my-widget"');
+    expect(jsx).not.toMatch(/<div[^>]*placeholder/);
+    expect(typeCheck(jsx, renderCssModule(capture))).toBe('');
+  }, 60_000);
+
   it('control: the check fails on JSX that does not compile', () => {
     const broken = 'export default function Component() {\n  return <div class="x">{\'a\'</div>;\n}\n';
     expect(typeCheck(broken, '')).not.toBe('');

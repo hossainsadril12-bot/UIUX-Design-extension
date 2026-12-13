@@ -1,3 +1,4 @@
+import { countSvgDescendants } from './assets';
 import { collapseWhitespace, keptAttributes, tagOf } from './identity';
 import type { CaptureChild, CaptureDeps, CaptureNode, NodeKind } from './types';
 
@@ -68,6 +69,7 @@ export function countElements(root: Element, deps: SkipDeps, limit = ELEMENT_LIM
     const el = stack.pop();
     if (!el) break;
     count += 1;
+    if (kindOf(el) === 'svg') count += countSvgDescendants(el, limit - count + 1);
     for (const child of visibleChildren(el, deps)) stack.push(child);
   }
   return count;

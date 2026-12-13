@@ -75,7 +75,7 @@ describe('captureTree', () => {
       ['video', 'placeholder', 0],
       ['iframe', 'placeholder', 0],
     ]);
-    expect(count).toBe(5);
+    expect(count).toBe(7); // root, svg + its g and path, canvas, video, iframe
   });
 
   it('walks open shadow roots and shows slotted children in place of the slot', () => {
@@ -108,6 +108,18 @@ describe('captureTree', () => {
     expect(captureTree(byId('root'), testDeps(), stub, 5)).toEqual({ ok: false, count: 6 });
     expect(countElements(byId('root'), testDeps(), 5)).toBe(6);
     expect(capture('root', testDeps(), stub, 21).count).toBe(21);
+  });
+
+  it('counts the elements inside an inline SVG against the limit', () => {
+    document.body.innerHTML = '<div id="root"><svg id="s"></svg></div>';
+    const NS = 'http://www.w3.org/2000/svg';
+    const svg = byId('s');
+    for (let i = 0; i < 5001; i += 1) svg.appendChild(document.createElementNS(NS, 'path'));
+    const result = captureTree(byId('root'), testDeps(), stub);
+    expect(result.ok).toBe(false);
+    expect(result.count).toBeGreaterThan(5000);
+    // A small SVG still counts its shapes, so the number is honest.
+    expect(countElements(byId('root'), testDeps(), 6000)).toBe(5003);
   });
 
   it('tells describe the kind, whether it is the root, and whether it has children or text', () => {

@@ -89,6 +89,26 @@ describe('renderHtmlTree escaping', () => {
   });
 });
 
+describe('name rules (defence in depth)', () => {
+  it('drops SVG children and HTML elements whose tag name is not well formed', () => {
+    const svg = makeNode({
+      tag: 'svg',
+      kind: 'svg',
+      svg: {
+        tag: 'svg',
+        attrs: [],
+        children: [
+          { tag: 'g onload=alert(1) x', attrs: [], children: [{ tag: 'path', attrs: [], children: [] }] },
+          { tag: 'path', attrs: [], children: [] },
+        ],
+      },
+    });
+    expect(renderHtmlTree(svg)).toBe('<svg>\n  <path />\n</svg>');
+    const div = makeNode({ tag: 'div', children: [el(makeNode({ tag: 'p onclick=x' })), el(makeNode({ tag: 'span' }))] });
+    expect(renderHtmlTree(div)).toBe('<div>\n  <span></span>\n</div>');
+  });
+});
+
 describe('renderHtmlDocument', () => {
   it('writes one file with font links, a style block and the tree', () => {
     const doc = renderHtmlDocument(sampleCapture());

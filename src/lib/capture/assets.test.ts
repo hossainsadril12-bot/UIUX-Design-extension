@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { fakeStyle } from '../test-utils';
-import { backgroundUrls, svgTree } from './assets';
+import { backgroundUrls, SVG_MAX_DEPTH, svgTree } from './assets';
+import type { SvgNode } from './types';
+import { svgMarkup } from '../codegen/html';
 import { testDeps } from './test-deps';
 
 afterEach(() => {
@@ -50,5 +52,93 @@ describe('svgTree', () => {
     expect(svgTree(document.getElementById('s')!, deps).children).toEqual([
       { tag: 'circle', attrs: [['r', '2'], ['fill', 'currentColor']], children: [] },
     ]);
+  });
+});
+
+describe('svgTree hostile content (final review, Important 1)', () => {
+  const NS = 'http://www.w3.org/2000/svg';
+  const make = (tag: string, attrs: Record<string, string> = {}, ns = NS) => {
+    const el = document.createElementNS(ns, tag);
+    for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);
+    return el;
+  };
+  const html = (svg: Element) => svgMarkup(svgTree(svg, testDeps()), 'c1');
+
+  it('drops a link whose upper-case HREF is a script URL', () => {
+    const svg = make('svg');
+    svg.appendChild(make('a', { HREF: 'javascript:alert(1)' }));
+    const out = html(svg);
+    expect(out).not.toMatch(/javascript:/i);
+    expect(out).not.toMatch(/href/i);
+  });
+
+  it('does not keep an iframe inside <title> (HTML parsing leaves SVG there)', () => {
+    const svg = make('svg');
+    const title = svg.appendChild(make('title'));
+    title.appendChild(make('iframe', { src: 'javascript:alert(2)', srcdoc: '<script>alert(3)</script>' }));
+    title.appendChild(document.createTextNode('Logo'));
+    const out = html(svg);
+    expect(out).not.toMatch(/iframe|srcdoc|javascript:|<script/i);
+    expect(out).toContain('<title>Logo</title>');
+  });
+
+  it('drops HTML-only element names such as <p>', () => {
+    const svg = make('svg');
+    svg.appendChild(make('p'));
+    svg.appendChild(make('img', { src: 'x' }));
+    expect(html(svg)).not.toMatch(/<p|<img/);
+  });
+
+  it('drops an iframe with srcdoc placed directly in the SVG, and any HTML-namespace child', () => {
+    const svg = make('svg');
+    svg.appendChild(make('iframe', { srcdoc: '<script>alert(4)</script>' }));
+    svg.appendChild(make('div', {}, 'http://www.w3.org/1999/xhtml'));
+    const out = html(svg);
+    expect(out).not.toMatch(/iframe|srcdoc|<script|<div/i);
+  });
+
+  it('drops an upper-case STYLE attribute', () => {
+    const svg = make('svg');
+    svg.appendChild(make('path', { STYLE: 'position:fixed;inset:0', d: 'M0 0' }));
+    const out = html(svg);
+    expect(out).not.toMatch(/style/i);
+    expect(out).toContain('d="M0 0"');
+  });
+
+  it('drops srcdoc and script URLs from any URL-bearing attribute, and animations that target href', () => {
+    const svg = make('svg');
+    svg.appendChild(make('image', { SRC: 'javascript:alert(1)', 'xlink:HREF': 'vbscript:x', action: 'javascript:1', data: 'javascript:1' }));
+    svg.appendChild(make('set', { attributeName: 'HREF', to: 'javascript:alert(5)' }));
+    svg.appendChild(make('animate', { attributeName: 'xlink:href', values: 'javascript:alert(6)' }));
+    const a = svg.appendChild(make('a', { href: 'https://ok.example/x' }));
+    a.appendChild(make('animate', { attributeName: 'fill', values: 'red;blue' }));
+    const out = html(svg);
+    expect(out).not.toMatch(/javascript:|vbscript:|<set|attributeName="HREF"|xlink:href/i);
+    expect(out).toContain('href="https://ok.example/x"');
+    expect(out).toContain('attributeName="fill"');
+  });
+
+  it('cuts an SVG nested deeper than the bound without throwing', () => {
+    const svg = make('svg');
+    let parent: Element = svg;
+    for (let i = 0; i < 100; i += 1) parent = parent.appendChild(make('g'));
+    let depth = 0;
+    let node: SvgNode | string | undefined = svgTree(svg, testDeps());
+    while (typeof node === 'object') {
+      depth += 1;
+      node = node.children[0];
+    }
+    expect(depth).toBe(SVG_MAX_DEPTH + 1);
+  });
+
+  it('keeps ordinary icon elements', () => {
+    const svg = make('svg');
+    const defs = svg.appendChild(make('defs'));
+    defs.appendChild(make('linearGradient', { id: 'g' })).appendChild(make('stop', { offset: '0' }));
+    for (const t of ['g', 'circle', 'rect', 'path', 'use', 'clipPath', 'feGaussianBlur']) svg.appendChild(make(t));
+    const out = html(svg);
+    for (const t of ['<defs', '<linearGradient', '<stop', '<g', '<circle', '<rect', '<path', '<use', '<clipPath', '<feGaussianBlur']) {
+      expect(out).toContain(t);
+    }
   });
 });
