@@ -10,6 +10,10 @@ vi.mock('../../lib/theme', () => ({
 vi.mock('../../lib/trust', () => ({ isTrusted: vi.fn(() => true) }));
 vi.mock('../../lib/clipboard', () => ({ copyText: vi.fn(async () => true) }));
 vi.mock('../../lib/download', () => ({ downloadText: vi.fn() }));
+vi.mock('../../lib/prompt/render', async (importOriginal) => {
+  const original = await importOriginal<typeof import('../../lib/prompt/render')>();
+  return { ...original, renderPrompt: vi.fn(original.renderPrompt) };
+});
 
 import { sampleCapture } from '../../lib/capture/test-fixtures';
 import { copyText } from '../../lib/clipboard';
@@ -39,6 +43,16 @@ afterEach(() => {
 });
 
 describe('CopyActions', () => {
+  it('does not render the prompt while the Code tab is shown', () => {
+    const { rerender } = render(<CopyActions capture={card} />);
+    expect(vi.mocked(renderPrompt)).toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('tab', { name: 'Code' }));
+    vi.mocked(renderPrompt).mockClear();
+    rerender(<CopyActions capture={sampleCapture()} />);
+    expect(vi.mocked(renderPrompt)).not.toHaveBeenCalled();
+    expect(screen.queryByText(/^Prompt size/)).toBeNull();
+  });
+
   it('disables every action until there is a capture', () => {
     render(<CopyActions capture={null} />);
     expect((button('Copy prompt') as HTMLButtonElement).disabled).toBe(true);

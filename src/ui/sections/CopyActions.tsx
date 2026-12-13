@@ -43,7 +43,10 @@ export function CopyActions({ capture }: { capture: Capture | null }) {
     return () => clearTimeout(timer);
   }, [status]);
 
-  const promptSize = useMemo(() => (capture ? renderPrompt(capture, target).length : null), [capture, target]);
+  const promptSize = useMemo(
+    () => (capture && tab === 'prompt' ? renderPrompt(capture, target).length : null),
+    [capture, target, tab],
+  );
   const actions = tab === 'prompt' ? promptActions(target) : codeActions(format);
 
   const chooseTab = (e: MouseEvent, next: Tab) => {
