@@ -43,6 +43,7 @@ export function evaluateContrast(
   bg: RGBA,
   largeText: boolean,
   approximate: boolean,
+  gradient = false,
 ): ContrastResult {
   const solidBg = compositeOver(bg, WHITE);
   const solidFg = compositeOver(fg, solidBg);
@@ -53,5 +54,6 @@ export function evaluateContrast(
     aaa: ratio >= (largeText ? 4.5 : 7),
     largeText,
     approximate,
+    gradient,
   };
 }

@@ -9,6 +9,7 @@ import { detectRenderedFont, findFontSource, parseFontFamilyList } from './typog
 import type {
   ColorEntry,
   ColorRole,
+  ContrastResult,
   FontInputs,
   InspectData,
   RGBA,
@@ -99,17 +100,38 @@ export function collectColors(el: Element, style: StyleLike, deps: InspectDeps):
   });
 }
 
-function backgroundLayers(
-  el: Element,
-  getStyle: InspectDeps['getStyle'],
-): { layers: RGBA[]; approximate: boolean } {
+interface Backdrop {
+  /** Solid background colours behind the text, nearest first. */
+  layers: RGBA[];
+  approximate: boolean;
+  /** Colour stops of the nearest gradient, which paints above layers[gradientAt] and below. */
+  gradientStops: RGBA[] | null;
+  gradientAt: number;
+}
+
+function backgroundLayers(el: Element, getStyle: InspectDeps['getStyle']): Backdrop {
   const layers: RGBA[] = [];
   let approximate = false;
+  let gradientStops: RGBA[] | null = null;
+  let gradientAt = 0;
   let current: Element | null = el;
   while (current) {
     const style = getStyle(current);
     const image = style.getPropertyValue('background-image');
-    if (image && image !== 'none') approximate = true;
+    if (image && image !== 'none') {
+      approximate = true;
+      if (!gradientStops && /gradient\(/i.test(image)) {
+        const stops = extractColorTokens(image)
+          .map((token) => parseCssColor(token))
+          .filter((c): c is RGBA => c !== null);
+        if (stops.length > 0) {
+          gradientStops = stops;
+          gradientAt = layers.length;
+          // Opaque stops hide everything below this element's image.
+          if (stops.every((c) => c.a >= 1)) break;
+        }
+      }
+    }
     const bg = parseCssColor(style.getPropertyValue('background-color') || 'transparent');
     if (bg && bg.a > 0) {
       layers.push(bg);
@@ -117,7 +139,23 @@ function backgroundLayers(
     }
     current = current.parentElement;
   }
-  return { layers, approximate };
+  return { layers, approximate, gradientStops, gradientAt };
+}
+
+/** Contrast against the backdrop; with a gradient, the lowest ratio across its stops. */
+function backdropContrast(fg: RGBA, backdrop: Backdrop, largeText: boolean): ContrastResult {
+  const { layers, approximate, gradientStops, gradientAt } = backdrop;
+  if (!gradientStops) return evaluateContrast(fg, resolveBackground(layers), largeText, approximate);
+  const results = gradientStops.map((stop) =>
+    evaluateContrast(
+      fg,
+      resolveBackground([...layers.slice(0, gradientAt), stop, ...layers.slice(gradientAt)]),
+      largeText,
+      true,
+      true,
+    ),
+  );
+  return results.reduce((worst, r) => (r.ratio < worst.ratio ? r : worst));
 }
 
 function readTypography(el: Element, style: StyleLike, deps: InspectDeps): TypographyInfo {
@@ -131,7 +169,7 @@ function readTypography(el: Element, style: StyleLike, deps: InspectDeps): Typog
   const lineHeight = parseFloat(lineHeightRaw);
   const letterSpacing = parseFloat(letterSpacingRaw);
   const color = parseCssColor(get('color') || 'transparent') ?? BLACK;
-  const { layers, approximate } = backgroundLayers(el, deps.getStyle);
+  const backdrop = backgroundLayers(el, deps.getStyle);
 
   return {
     declaredFamilies,
@@ -146,12 +184,7 @@ function readTypography(el: Element, style: StyleLike, deps: InspectDeps): Typog
     color: formatColor(color),
     colorVariable: findColorVariable(el, 'color', deps.rules),
     source: findFontSource(rendered, deps.fontInputs),
-    contrast: evaluateContrast(
-      color,
-      resolveBackground(layers),
-      isLargeText(fontSize, fontWeight),
-      approximate,
-    ),
+    contrast: backdropContrast(color, backdrop, isLargeText(fontSize, fontWeight)),
   };
 }
 

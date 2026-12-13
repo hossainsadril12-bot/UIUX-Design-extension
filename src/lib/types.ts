@@ -122,6 +122,8 @@ export interface ContrastResult {
   largeText: boolean;
   /** True when a background image/gradient sits behind the text. */
   approximate: boolean;
+  /** True when the ratio is the lowest across the stops of a gradient behind the text. */
+  gradient: boolean;
 }
 
 export interface TypographyInfo {

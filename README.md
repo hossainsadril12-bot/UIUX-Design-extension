@@ -90,7 +90,7 @@ Run each item on the test page in Chrome (`npm run dev`) and again in Firefox (`
 - [ ] 4. Press ↑ on the button: the selection goes straight to `main` (the two wrapper divs are skipped).
 - [ ] 5. Lock the card `section`: border `#d1d5db` with `var(--line)`, and two shadow colors.
 - [ ] 6. Lock the low-contrast paragraph: AA fail.
-- [ ] 7. Lock the gradient text: contrast marked "(approx., image behind)". Lock the `.hero` div: two gradient colors.
+- [ ] 7. Lock the gradient text: contrast is the lowest across the two gradient colours and is marked "(lowest point of gradient)". Lock the `.hero` div: two gradient colors.
 - [ ] 8. Lock the fallback paragraph:
   - Declared family `NotARealFont`, rendered `Georgia` (or `serif`), with the Fallback warning.
   - 20px / 1.25rem, line height 30px, letter spacing 0.4px, transform uppercase.
