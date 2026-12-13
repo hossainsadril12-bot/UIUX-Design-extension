@@ -215,6 +215,7 @@ describe('useCapture', () => {
       });
       await act(() => vi.advanceTimersByTimeAsync(1000));
       expect(runCapture).not.toHaveBeenCalled();
+      hovered = false;
       act(() => {
         b.dispatchEvent(new Event('pointermove', { bubbles: true }));
       });
@@ -253,6 +254,23 @@ describe('useCapture', () => {
     it('captures straight away when the element is not hovered', async () => {
       hovered = false;
       renderHovered();
+      await act(() => vi.advanceTimersByTimeAsync(300));
+      expect(runCapture).toHaveBeenCalledTimes(1);
+    });
+
+    it('goes back to waiting when the pointer returns before the timer fires', async () => {
+      hovered = false;
+      const { result } = renderHovered();
+      await act(() => vi.advanceTimersByTimeAsync(100));
+      expect(result.current).toEqual({ status: 'working' });
+      hovered = true;
+      await act(() => vi.advanceTimersByTimeAsync(200));
+      expect(result.current).toEqual({ status: 'waiting' });
+      expect(runCapture).not.toHaveBeenCalled();
+      hovered = false;
+      act(() => {
+        a.dispatchEvent(new Event('pointerleave'));
+      });
       await act(() => vi.advanceTimersByTimeAsync(300));
       expect(runCapture).toHaveBeenCalledTimes(1);
     });

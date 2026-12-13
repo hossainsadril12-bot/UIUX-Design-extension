@@ -104,7 +104,8 @@ describe('generated React code compiles', () => {
     });
     const jsx = renderJsx(capture);
     expect(jsx).not.toContain('<my-widget');
-    expect(jsx).toContain('data-element="my-widget"');
+    expect(jsx).toContain('<span className={styles.c2} data-element="my-widget" />');
+    expect(jsx).not.toMatch(/<div[^>]*data-element/);
     expect(jsx).not.toMatch(/<div[^>]*placeholder/);
     expect(typeCheck(jsx, renderCssModule(capture))).toBe('');
   }, 60_000);

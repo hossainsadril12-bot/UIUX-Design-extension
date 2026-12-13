@@ -62,6 +62,7 @@ const allowedOn = (tag: string, attr: string): boolean => {
   const tags = TAG_ATTRIBUTES[attr];
   return tags === undefined || tags.includes(tag);
 };
+const REMOVED = '{/* removed: unsupported element */}';
 const classProp = (className: string) => (className ? ` className={styles.${className}}` : '');
 const attrsJsx = (attrs: readonly [string, string][], svg: boolean, tag = '') =>
   attrs
@@ -78,7 +79,7 @@ const attrsJsx = (attrs: readonly [string, string][], svg: boolean, tag = '') =>
 
 function svgJsx(node: SvgNode, className: string, depth: number): string[] {
   const pad = '  '.repeat(depth);
-  const kept = node.children.filter((c) => typeof c === 'string' || JSX_TAG_NAME.test(c.tag));
+  const kept = node.children;
   const open = `${pad}<${node.tag}${classProp(className)}${attrsJsx(node.attrs, true)}`;
   if (kept.length === 0) return [`${open} />`];
   if (kept.every((c) => typeof c === 'string')) {
@@ -86,7 +87,10 @@ function svgJsx(node: SvgNode, className: string, depth: number): string[] {
   }
   return [
     `${open}>`,
-    ...kept.flatMap((c) => (typeof c === 'string' ? [`${pad}  ${jsxText(c)}`] : svgJsx(c, '', depth + 1))),
+    ...kept.flatMap((c) => {
+      if (typeof c === 'string') return [`${pad}  ${jsxText(c)}`];
+      return JSX_TAG_NAME.test(c.tag) ? svgJsx(c, '', depth + 1) : [`${pad}  ${REMOVED}`];
+    }),
     `${pad}</${node.tag}>`,
   ];
 }
@@ -99,10 +103,11 @@ function nodeJsx(node: CaptureNode, depth: number): string[] {
       `${pad}<div${classProp(node.className)} data-placeholder="${node.tag}">{/* ${node.tag} placeholder, ${node.geometry.width}×${node.geometry.height} px */}</div>`,
     ];
   }
-  // JSX has no name for a custom element (or any tag with a dash): it is written as a div that records the name.
+  // JSX has no name for a custom element (or any tag with a dash): it is written as a span that records the name.
   const customName = JSX_TAG_NAME.test(node.tag) ? null : node.tag;
-  if (customName !== null && !/^[a-z][a-z0-9-]*$/.test(customName)) return [];
-  const tag = customName === null ? node.tag : 'div';
+  if (customName !== null && !/^[a-z][a-z0-9-]*$/.test(customName)) return [`${pad}${REMOVED}`];
+  // A custom element is inline by default, so it becomes a span (a div would change the layout).
+  const tag = customName === null ? node.tag : 'span';
   const marker = customName === null ? '' : ` data-element="${customName}"`;
   const open = `${pad}<${tag}${classProp(node.className)}${marker}${attrsJsx(node.attrs, false, tag)}`;
   if (VOID_TAGS.has(tag) || node.children.length === 0) return [`${open} />`];

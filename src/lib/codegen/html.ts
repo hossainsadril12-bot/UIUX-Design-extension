@@ -22,6 +22,7 @@ const attrText = (attrs: readonly [string, string][]) =>
     .join('');
 /** Defence in depth: only well-formed tag names are written; anything else is dropped with its subtree. */
 const TAG_NAME = /^[A-Za-z][A-Za-z0-9-]*$/;
+const REMOVED = '<!-- removed: unsupported element -->';
 const classAttr = (name: string): [string, string][] => (name ? [['class', name]] : []);
 const geometryNote = (node: CaptureNode) =>
   ` <!-- ${node.geometry.width}×${node.geometry.height} @ ${node.geometry.x},${node.geometry.y} -->`;
@@ -33,14 +34,17 @@ export const isInlineContent = (node: CaptureNode): boolean =>
 function svgLines(node: SvgNode, extra: [string, string][], depth: number): string[] {
   const pad = '  '.repeat(depth);
   const open = `${pad}<${node.tag}${attrText([...extra, ...node.attrs])}`;
-  const kept = node.children.filter((c) => typeof c === 'string' || TAG_NAME.test(c.tag));
+  const kept = node.children;
   if (kept.length === 0) return [`${open} />`];
   if (kept.every((c) => typeof c === 'string')) {
     return [`${open}>${kept.map((c) => (typeof c === 'string' ? escapeText(c) : '')).join('')}</${node.tag}>`];
   }
   return [
     `${open}>`,
-    ...kept.flatMap((c) => (typeof c === 'string' ? [`${pad}  ${escapeText(c)}`] : svgLines(c, [], depth + 1))),
+    ...kept.flatMap((c) => {
+      if (typeof c === 'string') return [`${pad}  ${escapeText(c)}`];
+      return TAG_NAME.test(c.tag) ? svgLines(c, [], depth + 1) : [`${pad}  ${REMOVED}`];
+    }),
     `${pad}</${node.tag}>`,
   ];
 }
@@ -52,7 +56,7 @@ export function svgMarkup(svg: SvgNode, className = ''): string {
 function nodeLines(node: CaptureNode, depth: number, options: HtmlOptions): string[] {
   const pad = '  '.repeat(depth);
   const note = options.annotate ? geometryNote(node) : '';
-  if (!TAG_NAME.test(node.tag) && node.kind !== 'placeholder') return [];
+  if (!TAG_NAME.test(node.tag) && node.kind !== 'placeholder') return [`${pad}${REMOVED}`];
   if (node.kind === 'svg' && node.svg) {
     if (options.svgLabel) {
       return [`${pad}<svg${attrText(classAttr(node.className))}><!-- ${commentText(options.svgLabel(node))} --></svg>${note}`];

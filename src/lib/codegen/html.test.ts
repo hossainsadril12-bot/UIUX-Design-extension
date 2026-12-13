@@ -103,9 +103,10 @@ describe('name rules (defence in depth)', () => {
         ],
       },
     });
-    expect(renderHtmlTree(svg)).toBe('<svg>\n  <path />\n</svg>');
+    expect(renderHtmlTree(svg)).toBe('<svg>\n  <!-- removed: unsupported element -->\n  <path />\n</svg>');
     const div = makeNode({ tag: 'div', children: [el(makeNode({ tag: 'p onclick=x' })), el(makeNode({ tag: 'span' }))] });
-    expect(renderHtmlTree(div)).toBe('<div>\n  <span></span>\n</div>');
+    expect(renderHtmlTree(div)).toBe('<div>\n  <!-- removed: unsupported element -->\n  <span></span>\n</div>');
+    expect(renderHtmlTree(div)).not.toContain('onclick');
   });
 });
 

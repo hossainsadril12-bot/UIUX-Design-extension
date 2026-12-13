@@ -90,9 +90,21 @@ describe('JSX hardening for SVG editor markup and odd text', () => {
     };
     const out = jsxTree(svgRoot(svg));
     expect(out).toBe(
-      ['<svg>', '  <metadata />', '  <g>', '    <path d="M0 0" />', '  </g>', '</svg>'].join('\n'),
+      [
+        '<svg>',
+        '  {/* removed: unsupported element */}',
+        '  <metadata>',
+        '    {/* removed: unsupported element */}',
+        '  </metadata>',
+        '  {/* removed: unsupported element */}',
+        '  <g>',
+        '    {/* removed: unsupported element */}',
+        '    <path d="M0 0" />',
+        '  </g>',
+        '</svg>',
+      ].join('\n'),
     );
-    expect(out).not.toMatch(/:|1bad|M9/);
+    expect(out).not.toMatch(/sodipodi|rdf|cc:|inkscape|1bad|M9/);
   });
 
   it('drops attribute names that are not valid JSX names', () => {

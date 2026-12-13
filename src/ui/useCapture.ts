@@ -61,10 +61,22 @@ export function useCapture(
     let live = true;
     let timer: ReturnType<typeof setTimeout> | undefined;
     let stopWaiting = () => {};
+    const begin = () => {
+      if (scope === 'element' && element && isHovered(element)) {
+        waitForPointer(element);
+      } else {
+        start();
+      }
+    };
     const start = () => {
       put({ status: 'working' });
       timer = setTimeout(
         () => {
+          // The pointer may have come back during the delay.
+          if (scope === 'element' && element && isHovered(element)) {
+            waitForPointer(element);
+            return;
+          }
           runCapture(chosen, host).then(
             (result) => {
               if (!live) return;
@@ -78,8 +90,8 @@ export function useCapture(
         scope === 'element' ? delayMs : 0,
       );
     };
-    if (scope === 'element' && element && isHovered(element)) {
-      // The pointer is still on the element, so its computed style is the hover style. Wait for it to leave.
+    // The pointer is still on the element, so its computed style would be the hover style. Wait for it to leave.
+    const waitForPointer = (element: Element) => {
       put({ status: 'waiting' });
       const doc = element.ownerDocument;
       const go = (e: Event) => {
@@ -97,9 +109,8 @@ export function useCapture(
         element.removeEventListener('pointerleave', go);
         doc.removeEventListener('pointermove', onMove);
       };
-    } else {
-      start();
-    }
+    };
+    begin();
     return () => {
       live = false;
       stopWaiting();
