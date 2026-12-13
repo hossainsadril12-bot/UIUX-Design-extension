@@ -13,8 +13,13 @@ export interface HtmlOptions {
   svgLabel?: (node: CaptureNode) => string;
 }
 
+/** Defence in depth: only well-formed attribute names are written. */
+const ATTR_NAME = /^[A-Za-z_:][-\w:.]*$/;
 const attrText = (attrs: readonly [string, string][]) =>
-  attrs.map(([name, value]) => ` ${name}="${escapeAttr(value)}"`).join('');
+  attrs
+    .filter(([name]) => ATTR_NAME.test(name))
+    .map(([name, value]) => ` ${name}="${escapeAttr(value)}"`)
+    .join('');
 const classAttr = (name: string): [string, string][] => (name ? [['class', name]] : []);
 const geometryNote = (node: CaptureNode) =>
   ` <!-- ${node.geometry.width}×${node.geometry.height} @ ${node.geometry.x},${node.geometry.y} -->`;
@@ -53,7 +58,7 @@ function nodeLines(node: CaptureNode, depth: number, options: HtmlOptions): stri
   }
   if (node.kind === 'placeholder') {
     const attrs = attrText([...classAttr(node.className), ['data-placeholder', node.tag]]);
-    return [`${pad}<div${attrs}><!-- ${node.tag} placeholder, ${node.geometry.width}×${node.geometry.height} px --></div>${note}`];
+    return [`${pad}<div${attrs}><!-- ${commentText(node.tag)} placeholder, ${node.geometry.width}×${node.geometry.height} px --></div>${note}`];
   }
   const open = `${pad}<${node.tag}${attrText([...classAttr(node.className), ...node.attrs])}>`;
   const close = `</${node.tag}>`;

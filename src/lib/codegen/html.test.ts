@@ -42,6 +42,53 @@ describe('renderHtmlTree', () => {
   });
 });
 
+describe('renderHtmlTree escaping', () => {
+  it('escapes double quotes in attribute values', () => {
+    const img = makeNode({ tag: 'img', attrs: [['alt', 'x" onerror="alert(1)']] });
+    const out = renderHtmlTree(img);
+    expect(out).toContain('alt="x&quot; onerror=&quot;alert(1)"');
+    expect(out).not.toContain('" onerror="');
+  });
+
+  it('strips comment terminators from the SVG label', () => {
+    const root = sampleCapture().parts[0]!.root;
+    const out = renderHtmlTree(root, { svgLabel: () => 'x --><script>' });
+    expect(out).not.toContain('--><script>');
+    expect(out).not.toContain('<script>');
+  });
+
+  it('escapes text children of an SVG', () => {
+    const svg = makeNode({
+      tag: 'svg',
+      kind: 'svg',
+      svg: { tag: 'svg', attrs: [], children: [{ tag: 'text', attrs: [], children: ['</svg><script>'] }] },
+    });
+    const out = renderHtmlTree(svg);
+    expect(out).toContain('&lt;/svg&gt;&lt;script&gt;');
+    expect(out).not.toContain('<script>');
+  });
+
+  it('drops attributes whose names could break out of the tag', () => {
+    const svg = makeNode({
+      tag: 'svg',
+      kind: 'svg',
+      svg: {
+        tag: 'svg',
+        attrs: [['viewBox', '0 0 1 1'], ['a"onload="x', '1'], ['<b', '1'], ['', '1']],
+        children: [],
+      },
+    });
+    expect(renderHtmlTree(svg)).toBe('<svg viewBox="0 0 1 1" />');
+    const div = makeNode({ tag: 'div', attrs: [['x y', '1'], ['data-ok', '1']] });
+    expect(renderHtmlTree(div)).toBe('<div data-ok="1"></div>');
+  });
+
+  it('keeps a placeholder comment safe when the tag is hostile', () => {
+    const node = makeNode({ tag: 'x--><script>', kind: 'placeholder' });
+    expect(renderHtmlTree(node)).not.toContain('--><script>');
+  });
+});
+
 describe('renderHtmlDocument', () => {
   it('writes one file with font links, a style block and the tree', () => {
     const doc = renderHtmlDocument(sampleCapture());
@@ -86,5 +133,16 @@ describe('renderHtmlDocument', () => {
     expect(doc).not.toContain('</style><script>');
     expect(doc).not.toContain('--><script>');
     expect(doc.match(/<\/style>/g)).toHaveLength(1);
+  });
+
+  it('closes no style block on an upper-case end tag either', () => {
+    const capture = sampleCapture();
+    capture.classes[8] = {
+      ...capture.classes[8]!,
+      pseudo: [{ kind: 'after', content: '"</STYLE><script>alert(1)</script>"', styles: {} }],
+    };
+    const doc = renderHtmlDocument(capture);
+    expect(doc).not.toMatch(/<\/style><script>/i);
+    expect(doc.match(/<\/style>/gi)).toHaveLength(1);
   });
 });
