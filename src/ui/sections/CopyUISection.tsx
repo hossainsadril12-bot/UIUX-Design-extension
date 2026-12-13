@@ -3,6 +3,7 @@ import { ELEMENT_LIMIT } from '../../lib/capture/walk';
 import { formatNumber } from '../../lib/prompt/blocks';
 import { isTrusted } from '../../lib/trust';
 import { Section } from '../Section';
+import { CopyActions } from './CopyActions';
 import { useCapture, type CaptureScope, type CaptureState } from '../useCapture';
 
 export interface CopyUISectionProps {
@@ -105,6 +106,7 @@ export function CopyUISection({ selected, host, editVersion, delayMs, defaultOpe
             </ScopeButton>
           </div>
           {statusLine(state)}
+          <CopyActions capture={state.status === 'done' ? state.capture : null} />
         </>
       )}
     </Section>

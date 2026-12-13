@@ -3,6 +3,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('../../lib/trust', () => ({ isTrusted: vi.fn(() => true) }));
 vi.mock('../../lib/capture/run', () => ({ runCapture: vi.fn() }));
+vi.mock('../../lib/theme', () => ({
+  promptTargetItem: { getValue: async () => 'html-css', setValue: async () => {} },
+  codeFormatItem: { getValue: async () => 'html-css', setValue: async () => {} },
+}));
 
 import { runCapture } from '../../lib/capture/run';
 import type { CaptureResult } from '../../lib/capture/types';
@@ -202,5 +206,13 @@ describe('CopyUISection', () => {
     expect(screen.queryByText('5 elements · 2 sections')).toBeNull();
     fireEvent.click(scopeButton('Whole page'));
     expect(await screen.findByText('5 elements · 2 sections')).toBeTruthy();
+  });
+
+  it('keeps the actions disabled while the element is over the limit', async () => {
+    vi.mocked(runCapture).mockResolvedValue({ ok: false, reason: 'too-large', count: 5001 });
+    render(<CopyUISection selected={card} host={host} editVersion={0} delayMs={0} defaultOpen />);
+    await screen.findByRole('alert');
+    expect((screen.getByRole('button', { name: 'Copy prompt' }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole('button', { name: 'Download .md' }) as HTMLButtonElement).disabled).toBe(true);
   });
 });
