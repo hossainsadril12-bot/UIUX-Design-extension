@@ -343,11 +343,11 @@ const SIDES = ['top', 'right', 'bottom', 'left'] as const;
  */
 export function radiusShorthand(corners: [string, string, string, string]): string {
   const pairs = corners.map((c) => c.trim().split(/\s+/));
-  const h = pairs.map((p) => p[0] ?? '0px') as [string, string, string, string];
-  const v = pairs.map((p) => p[1] ?? p[0] ?? '0px') as [string, string, string, string];
+  const h = pairs.map((p) => p[0] || '0px') as [string, string, string, string];
+  const v = pairs.map((p, i) => p[1] || h[i]) as [string, string, string, string];
   const horizontal = collapseSides(h);
   const vertical = collapseSides(v);
-  return horizontal === vertical && pairs.every((p) => p.length < 2) ? horizontal : `${horizontal} / ${vertical}`;
+  return horizontal === vertical ? horizontal : `${horizontal} / ${vertical}`;
 }
 
 /** Shortest CSS shorthand for four edge (or corner) values in top, right, bottom, left order. */

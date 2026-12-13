@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
+import { radiusShorthand,
   allowsNegative,
   buildCss,
   clampSpacing,
@@ -174,6 +174,11 @@ describe('buildCss', () => {
 
   it('is empty without changes', () => {
     expect(buildCss({}, current)).toBe('');
+  });
+
+  it('radiusShorthand keeps the short form when each corner is circular, and fills empty corners with 0px', () => {
+    expect(radiusShorthand(['8px 8px', '8px', '8px', '8px'])).toBe('8px');
+    expect(radiusShorthand(['', '4px', '', '4px'])).toBe('0px 4px');
   });
 
   it('writes elliptical corners as "horizontal / vertical" radius lists', () => {

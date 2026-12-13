@@ -138,7 +138,7 @@ export function Details({
   return (
     <>
       <Breadcrumb crumbs={data.crumbs} onSelect={onSelect} onWheelStep={step} />
-      <CopyStyles key={elementId(data.element)} element={data.element} format={colorFormat} />
+      <CopyStyles key={`copy-${elementId(data.element)}`} element={data.element} format={colorFormat} />
       <ColorSection
         colors={data.colors}
         format={colorFormat}

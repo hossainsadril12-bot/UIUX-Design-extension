@@ -22,7 +22,23 @@ export interface LayoutSectionProps {
 const ARROW: Record<Side, string> = { top: '↑', bottom: '↓', right: '→', left: '←' };
 const EDGE_SIDES = ['top', 'right', 'bottom', 'left'] as const;
 const PREFIX = { top: 'T', right: 'R', bottom: 'B', left: 'L' } as const;
-const REPLACED = new Set(['IMG', 'SVG', 'VIDEO', 'CANVAS', 'IFRAME', 'EMBED', 'OBJECT', 'INPUT', 'TEXTAREA', 'SELECT']);
+const REPLACED = new Set([
+  'IMG',
+  'SVG',
+  'VIDEO',
+  'AUDIO',
+  'CANVAS',
+  'IFRAME',
+  'EMBED',
+  'OBJECT',
+  'INPUT',
+  'TEXTAREA',
+  'SELECT',
+  'BUTTON',
+  'PROGRESS',
+  'METER',
+]);
+const SVG_NS = 'http://www.w3.org/2000/svg';
 // Shorthand order, matching RADIUS_PROPS.
 const CORNERS = [
   { key: 'topLeft', label: 'top left', glyph: '⌜' },
@@ -68,7 +84,9 @@ export function LayoutSection({ element, box, layout, rootFontSize, gaps, edits,
   const extraX = contentBox ? padding.left + padding.right + border.left + border.right : 0;
   const extraY = contentBox ? padding.top + padding.bottom + border.top + border.bottom : 0;
   // Non-replaced inline elements ignore width/height; images, media and form controls do not.
-  const inline = layout.display === 'inline' && !REPLACED.has(element.tagName.toUpperCase());
+  // SVG shapes (rect, image, foreignObject) also take CSS width/height.
+  const sized = REPLACED.has(element.tagName.toUpperCase()) || element.namespaceURI === SVG_NS;
+  const inline = layout.display === 'inline' && !sized;
   // display: contents has no box of its own, so width/height do nothing.
   const noSize = inline || layout.display === 'contents';
   const sizeField = (property: 'width' | 'height', label: string, value: number, extra: number) => (

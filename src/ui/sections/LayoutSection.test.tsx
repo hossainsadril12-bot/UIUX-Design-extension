@@ -72,7 +72,19 @@ describe('LayoutSection', () => {
     expect((screen.getByLabelText('width') as HTMLInputElement).disabled).toBe(false);
   });
 
+  it('keeps W and H enabled for buttons and SVG shapes', () => {
+    for (const node of [document.createElement('button'), document.createElementNS('http://www.w3.org/2000/svg', 'rect')]) {
+      el = node as unknown as HTMLElement;
+      document.body.appendChild(el);
+      const { unmount } = renderIt({ layout: { ...block, display: 'inline', label: 'inline' } });
+      expect((screen.getByLabelText('width') as HTMLInputElement).disabled).toBe(false);
+      unmount();
+    }
+  });
+
   it('disables W and H for inline elements, which ignore them', () => {
+    el = document.createElement('span');
+    document.body.appendChild(el);
     renderIt({ layout: { ...block, display: 'inline', label: 'inline' } });
     expect((screen.getByLabelText('width') as HTMLInputElement).disabled).toBe(true);
     expect((screen.getByLabelText('height') as HTMLInputElement).disabled).toBe(true);

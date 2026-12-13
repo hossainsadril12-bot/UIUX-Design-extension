@@ -82,6 +82,18 @@ describe('Details', () => {
     expect(text).toContain('  padding: 8px 16px;');
   });
 
+  it('Copy styles shows "Copy styles" again when another element is selected', async () => {
+    const one = document.createElement('button');
+    const two = document.createElement('button');
+    document.body.append(one, two);
+    const props = { hovered: null, onSelect: () => {}, edits: createEditStore(), editVersion: 0, locked: false, ...callbacks };
+    const { rerender } = render(<Details {...props} selected={one} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Copy styles' }));
+    await screen.findByText('Copied');
+    rerender(<Details {...props} selected={two} />);
+    expect(screen.queryByText('Copied')).toBeNull();
+  });
+
   it('Copy styles ignores an untrusted click', () => {
     const btn = document.createElement('button');
     btn.className = 'btn';
