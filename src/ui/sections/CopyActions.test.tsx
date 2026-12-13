@@ -149,4 +149,53 @@ describe('CopyActions', () => {
     expect(prefs.saved).toEqual([]);
     expect((screen.getByRole('combobox', { name: 'Prompt target' }) as HTMLSelectElement).value).toBe('html-css');
   });
+
+  it('an untrusted change on Code format does nothing', async () => {
+    render(<CopyActions capture={card} />);
+    fireEvent.click(screen.getByRole('tab', { name: 'Code' }));
+    await act(async () => {});
+    vi.mocked(isTrusted).mockReturnValue(false);
+    const select = screen.getByRole('combobox', { name: 'Code format' }) as HTMLSelectElement;
+    fireEvent.change(select, { target: { value: 'react-css-modules' } });
+    await act(async () => {});
+    expect(select.value).toBe('html-css');
+    expect(prefs.saved).toEqual([]);
+  });
+
+  it('says when the download failed', async () => {
+    vi.mocked(downloadText).mockImplementationOnce(() => {
+      throw new Error('createObjectURL failed');
+    });
+    render(<CopyActions capture={card} />);
+    await act(async () => {
+      fireEvent.click(button('Download .md'));
+    });
+    expect(screen.getByRole('status').textContent).toBe('Download failed');
+  });
+
+  it('restarts the 2.5 second timer when the same message is shown again', async () => {
+    vi.useFakeTimers();
+    render(<CopyActions capture={card} />);
+    await act(async () => {
+      fireEvent.click(button('Copy prompt'));
+    });
+    await act(() => vi.advanceTimersByTimeAsync(2000));
+    await act(async () => {
+      fireEvent.click(button('Copy prompt'));
+    });
+    await act(() => vi.advanceTimersByTimeAsync(2000));
+    expect(screen.getByRole('status').textContent).toMatch(/^Copied prompt/);
+    await act(() => vi.advanceTimersByTimeAsync(500));
+    expect(screen.getByRole('status').textContent).toBe('');
+  });
+
+  it('uses the defaults when reading the saved choices fails', async () => {
+    prefs.fail = true;
+    prefs.target = 'react-tailwind';
+    render(<CopyActions capture={card} />);
+    await act(async () => {});
+    expect((screen.getByRole('combobox', { name: 'Prompt target' }) as HTMLSelectElement).value).toBe('html-css');
+    fireEvent.click(screen.getByRole('tab', { name: 'Code' }));
+    expect((screen.getByRole('combobox', { name: 'Code format' }) as HTMLSelectElement).value).toBe('html-css');
+  });
 });

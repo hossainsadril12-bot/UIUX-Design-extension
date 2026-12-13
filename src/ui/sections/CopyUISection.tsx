@@ -3,8 +3,8 @@ import { ELEMENT_LIMIT } from '../../lib/capture/walk';
 import { formatNumber } from '../../lib/prompt/blocks';
 import { isTrusted } from '../../lib/trust';
 import { Section } from '../Section';
-import { CopyActions } from './CopyActions';
 import { useCapture, type CaptureScope, type CaptureState } from '../useCapture';
+import { CopyActions } from './CopyActions';
 
 export interface CopyUISectionProps {
   selected: Element | null;

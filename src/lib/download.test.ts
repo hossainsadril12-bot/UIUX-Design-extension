@@ -49,4 +49,24 @@ describe('downloadText', () => {
     vi.advanceTimersByTime(1);
     expect(revoke).toHaveBeenCalledWith('blob:pixel-lens/1');
   });
+
+  it('removes the link and still frees the URL when click throws', () => {
+    vi.mocked(HTMLAnchorElement.prototype.click).mockImplementation(() => {
+      throw new Error('blocked');
+    });
+    expect(() => downloadText('a.md', 'x', 'text/markdown', container)).toThrow('blocked');
+    expect(container.children).toHaveLength(0);
+    vi.advanceTimersByTime(1000);
+    expect(revoke).toHaveBeenCalledWith('blob:pixel-lens/1');
+  });
+
+  it('replaces path separators and control characters in the file name', () => {
+    downloadText('../a\\b/c\u0000d\ne.md', 'x', 'text/markdown', container);
+    expect(clicked[0]?.download).toBe('..-a-b-c-d-e.md');
+  });
+
+  it('falls back to download.txt for an empty name', () => {
+    downloadText('', 'x', 'text/markdown', container);
+    expect(clicked[0]?.download).toBe('download.txt');
+  });
 });

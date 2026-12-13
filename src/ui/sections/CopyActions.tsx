@@ -24,7 +24,8 @@ export function CopyActions({ capture }: { capture: Capture | null }) {
   const [tab, setTab] = useState<Tab>('prompt');
   const [target, setTarget] = useState<PromptTarget>('html-css');
   const [format, setFormat] = useState<CodeFormat>('html-css');
-  const [status, setStatus] = useState('');
+  const [status, setStatus] = useState({ text: '', id: 0 });
+  const say = (text: string) => setStatus((s) => ({ text, id: s.id + 1 }));
   const linkHost = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -37,8 +38,8 @@ export function CopyActions({ capture }: { capture: Capture | null }) {
   }, []);
 
   useEffect(() => {
-    if (status === '') return;
-    const timer = setTimeout(() => setStatus(''), STATUS_MS);
+    if (status.text === '') return;
+    const timer = setTimeout(() => setStatus((s) => ({ text: '', id: s.id })), STATUS_MS);
     return () => clearTimeout(timer);
   }, [status]);
 
@@ -62,12 +63,22 @@ export function CopyActions({ capture }: { capture: Capture | null }) {
   };
   const run = async (e: MouseEvent, action: OutputAction) => {
     if (!isTrusted(e.nativeEvent) || !capture) return;
-    const text = action.text(capture);
+    let text: string;
+    try {
+      text = action.text(capture);
+    } catch {
+      say(action.kind === 'copy' ? 'Copy failed' : 'Download failed');
+      return;
+    }
     if (action.kind === 'copy') {
-      setStatus((await copyText(text)) ? confirmation(action, capture, text) : 'Copy failed');
+      say((await copyText(text)) ? confirmation(action, capture, text) : 'Copy failed');
     } else {
-      downloadText(action.filename(capture), text, action.mime, linkHost.current ?? undefined);
-      setStatus(confirmation(action, capture, text));
+      try {
+        downloadText(action.filename(capture), text, action.mime, linkHost.current ?? undefined);
+        say(confirmation(action, capture, text));
+      } catch {
+        say('Download failed');
+      }
     }
   };
 
@@ -81,10 +92,26 @@ export function CopyActions({ capture }: { capture: Capture | null }) {
   return (
     <div className="mt-2">
       <div role="tablist" aria-label="Output" className="mb-2 flex border-b border-neutral-200 dark:border-neutral-800">
-        <button type="button" role="tab" id="pl-copy-tab-prompt" aria-selected={tab === 'prompt'} aria-controls="pl-copy-panel" className={tabClass(tab === 'prompt')} onClick={(e) => chooseTab(e, 'prompt')}>
+        <button
+          type="button"
+          role="tab"
+          id="pl-copy-tab-prompt"
+          aria-selected={tab === 'prompt'}
+          aria-controls="pl-copy-panel"
+          className={tabClass(tab === 'prompt')}
+          onClick={(e) => chooseTab(e, 'prompt')}
+        >
           Prompt
         </button>
-        <button type="button" role="tab" id="pl-copy-tab-code" aria-selected={tab === 'code'} aria-controls="pl-copy-panel" className={tabClass(tab === 'code')} onClick={(e) => chooseTab(e, 'code')}>
+        <button
+          type="button"
+          role="tab"
+          id="pl-copy-tab-code"
+          aria-selected={tab === 'code'}
+          aria-controls="pl-copy-panel"
+          className={tabClass(tab === 'code')}
+          onClick={(e) => chooseTab(e, 'code')}
+        >
           Code
         </button>
       </div>
@@ -118,7 +145,7 @@ export function CopyActions({ capture }: { capture: Capture | null }) {
         </div>
       </div>
       <p role="status" aria-live="polite" className="mt-1.5 min-h-[16px] text-[11px] text-neutral-600 dark:text-neutral-300">
-        {status}
+        {status.text}
       </p>
       <div ref={linkHost} hidden />
     </div>
