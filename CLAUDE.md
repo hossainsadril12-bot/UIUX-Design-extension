@@ -10,7 +10,7 @@ Pixel Lens (a placeholder name) is a browser extension for UI/UX designers. It r
 - live-edit spacing, size, radius, colours and fonts,
 - copy a component or a whole page as an AI prompt or as code.
 
-The owner is a UI/UX designer who vibe codes, so prefer common, AI-friendly patterns. The full original design is in `SPEC.md`. Each phase has a spec in `docs/spine/specs/` and a build plan in `docs/spine/plans/`. Do not re-ask decisions that a spec already settles.
+The owner is a UI/UX designer who vibe codes, so prefer common, AI-friendly patterns. The full original design is in `SPEC.md`. Most phases have a spec in `docs/spine/specs/` and a build plan in `docs/spine/plans/`. Phase 1 has only a plan, and Phases 3 and 4b have neither yet. Do not re-ask decisions that a spec already settles.
 
 - Repo: https://github.com/hossainsadril12-bot/UIUX-Design-extension (default branch `main`).
 - The owner's `Design Approach/` folder (screenshots) stays local and untracked. Never commit or push it.
@@ -30,7 +30,7 @@ The owner is a UI/UX designer who vibe codes, so prefer common, AI-friendly patt
 
 **Load in Chrome:** open `chrome://extensions`, turn on Developer mode, choose "Load unpacked" and pick `.output/chrome-mv3`. Refresh open tabs after loading or reloading. If the extension "does nothing", the cause is almost always a missing tab refresh or the wrong folder.
 
-**Manual QA pages:** `test-pages/` holds `demo.html`, `component-prompt.html` and others. Serve them with `python -m http.server 5173 --bind 127.0.0.1` run from inside `test-pages`, then open http://127.0.0.1:5173/demo.html. The QA checklist is in `README.md`, steps 1–69.
+**Manual QA pages:** `test-pages/` holds `demo.html`, `component-prompt.html` and others. The README's way to serve them is `npx --yes serve test-pages -l 4321`, then open http://localhost:4321/component-prompt. As an alternative, run `python -m http.server 5173 --bind 127.0.0.1` from inside `test-pages` and open http://127.0.0.1:5173/component-prompt.html. The QA checklist is in `README.md`, steps 1–69.
 
 ## Code layout
 
@@ -41,6 +41,8 @@ The owner is a UI/UX designer who vibe codes, so prefer common, AI-friendly patt
   - `prompt/`: renders the markdown AI prompt.
   - `backdrop.ts`, `contrast.ts`: contrast checks, including contrast over gradients.
   - `style-edit.ts`, `element-css.ts`: the live-edit engine and Copy styles.
+  - `messages.ts`: the message types used between the background worker and the content script, for example `toggle-panel` and screen capture. `capture-handler.ts` is the background side of the pixel-picker screen capture.
+  - `types.ts`: shared types.
 - `src/ui/`: React panel. `App.tsx` is the root, `sections/` holds the panel sections, and `useCapture.ts` drives Copy UI.
 
 ## Hard rules (never break these)
@@ -58,7 +60,8 @@ The owner is a UI/UX designer who vibe codes, so prefer common, AI-friendly patt
   - SVG capture uses an element allowlist and lowercases attribute names before checking them.
 - Tailwind stays on 3.4, because v4's `@property` rules break inside a shadow DOM. A rem-to-px PostCSS plugin stops a site's root font size from resizing the panel.
 - Do **not** run `npx prettier --write`. The project has no prettier config, and prettier rewrites the code to double quotes. Edit by hand and keep existing line endings. Python on Windows writes CRLF, so use `newline=''`.
-- Every commit message ends with `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.
+- Every commit message ends with a `Co-Authored-By:` line. Past commits use `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`. If the session gives a different attribution line, use that one.
+- `.gitattributes` sets the line endings.
 
 ## How work is done (Spine process)
 
@@ -71,6 +74,7 @@ The owner uses the Spine plugin workflow:
 6. **Finish:** push, open a PR into `main`, and merge after the owner says so.
 
 - The `.spine/` folder is git-ignored local scratch (progress ledger, review receipts, task briefs). It does **not** travel between machines. Known open minor findings are therefore copied into `docs/known-minor-findings.md`.
+- Spine is a Claude Code plugin (`spine@spine-marketplace`), and it is not part of this repo. On a machine without it, the gates below do not exist; follow the same steps by hand.
 - The Spine merge-gate hook blocks `git push` and `git merge` unless `.spine/review-receipt` matches the branch tip. Run `git push` as a standalone command, never chained with `&&` and never mixed with `$(...)`.
 - The owner speaks briefly, often in caveman style. Write code, commits, docs and PR text in normal prose.
 
