@@ -39,6 +39,8 @@ const REPLACED = new Set([
   'METER',
 ]);
 const SVG_NS = 'http://www.w3.org/2000/svg';
+// SVG elements whose geometry CSS width/height control (SVG 2); path, g, text and the like ignore them.
+const SVG_SIZED = new Set(['svg', 'rect', 'image', 'foreignObject', 'use']);
 // Shorthand order, matching RADIUS_PROPS.
 const CORNERS = [
   { key: 'topLeft', label: 'top left', glyph: '⌜' },
@@ -84,8 +86,9 @@ export function LayoutSection({ element, box, layout, rootFontSize, gaps, edits,
   const extraX = contentBox ? padding.left + padding.right + border.left + border.right : 0;
   const extraY = contentBox ? padding.top + padding.bottom + border.top + border.bottom : 0;
   // Non-replaced inline elements ignore width/height; images, media and form controls do not.
-  // SVG shapes (rect, image, foreignObject) also take CSS width/height.
-  const sized = REPLACED.has(element.tagName.toUpperCase()) || element.namespaceURI === SVG_NS;
+  const sized =
+    REPLACED.has(element.tagName.toUpperCase()) ||
+    (element.namespaceURI === SVG_NS && SVG_SIZED.has(element.localName));
   const inline = layout.display === 'inline' && !sized;
   // display: contents has no box of its own, so width/height do nothing.
   const noSize = inline || layout.display === 'contents';

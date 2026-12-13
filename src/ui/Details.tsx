@@ -34,7 +34,7 @@ export interface DetailsProps {
   onColorFormat: (format: ColorFormat) => void;
 }
 
-// One id per element, so per-element UI state in LayoutSection resets on a new selection.
+// One id per element, so per-element UI state (LayoutSection, CopyStyles) resets on a new selection.
 const elementIds = new WeakMap<Element, number>();
 let nextElementId = 0;
 export const elementId = (el: Element) => {

@@ -80,6 +80,10 @@ describe('LayoutSection', () => {
       expect((screen.getByLabelText('width') as HTMLInputElement).disabled).toBe(false);
       unmount();
     }
+    el = document.createElementNS('http://www.w3.org/2000/svg', 'path') as unknown as HTMLElement;
+    document.body.appendChild(el);
+    renderIt({ layout: { ...block, display: 'inline', label: 'inline' } });
+    expect((screen.getByLabelText('width') as HTMLInputElement).disabled).toBe(true);
   });
 
   it('disables W and H for inline elements, which ignore them', () => {

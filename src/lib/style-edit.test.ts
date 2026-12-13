@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { radiusShorthand,
+import {
   allowsNegative,
   buildCss,
   clampSpacing,
   createEditStore,
   nudge,
   parseLength,
+  radiusShorthand,
   SPACING_PROPS,
 } from './style-edit';
 
