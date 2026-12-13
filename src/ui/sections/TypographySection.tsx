@@ -253,7 +253,7 @@ export function TypographySection({ typography: t, rootFontSize, edit }: Typogra
             {t.contrast.gradient ? (
               <span className="text-neutral-500">(lowest point of gradient)</span>
             ) : (
-              t.contrast.approximate && <span className="text-neutral-500">(approx., image behind)</span>
+              t.contrast.approximate && <span className="text-neutral-500">(approx., image or pattern behind)</span>
             )}
           </dd>
         </dl>

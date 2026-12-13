@@ -151,6 +151,7 @@ Run each item on the test page in Chrome (`npm run dev`) and again in Firefox (`
 - The panel's sibling cards and W × H refresh when you select or edit, not on window resize or page layout changes (the page redlines stay live).
 - Keys typed in a page's own closed shadow-root input can still trigger the I/M shortcuts.
 - Tabs that were open before the extension was installed need a reload.
+- Contrast over a gradient is the lowest point of the gradient. With a photo, several gradients, or a gradient the panel cannot read, it is an estimate marked "(approx., image or pattern behind)". Gradient text (`background-clip: text`) and background size, position and repeat are not taken into account.
 - A site with a strict Content Security Policy can block Google fonts; the drawer then says "Font blocked by site".
 - Chrome asks for local font permission once per site, not once for the extension.
 - Same-style edits do not reach elements the site adds later (for example with infinite scroll).

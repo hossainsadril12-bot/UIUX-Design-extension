@@ -61,7 +61,7 @@ describe('TypographySection (read-only)', () => {
     const contrast = { ...info.contrast, approximate: true, gradient: true };
     render(<TypographySection typography={{ ...info, contrast }} rootFontSize={16} />);
     expect(screen.getByText('(lowest point of gradient)')).toBeTruthy();
-    expect(screen.queryByText(/image behind/)).toBeNull();
+    expect(screen.queryByText(/approx\./)).toBeNull();
   });
 
   it('links the font source next to the Font label, outside the Font box', () => {
