@@ -23,7 +23,7 @@ import { parseFontFamilyList } from '../../lib/typography';
 import { readRootFontSize, formatNumber } from '../../lib/units';
 import { FontPicker, type FontOption } from '../FontPicker';
 import { ValueField } from '../ValueField';
-import { Drawer, useSameStyle, type Scope } from './Drawer';
+import { Drawer, type SameStyle, type Scope } from './Drawer';
 
 export type TypeProp = 'font-family' | 'font-size' | 'font-weight' | 'line-height' | 'letter-spacing';
 export const TYPE_PROPS: readonly TypeProp[] = ['font-family', 'font-size', 'font-weight', 'line-height', 'letter-spacing'];
@@ -35,6 +35,10 @@ export interface TypographyDrawerProps {
   editVersion: number;
   locked: boolean;
   focus: TypeProp;
+  /** Typography scope, owned by App and shared with the Typography section. */
+  scope: Scope;
+  onScope: (scope: Scope) => void;
+  same: SameStyle;
   onClose: () => void;
 }
 
@@ -43,14 +47,12 @@ const MESSAGE = {
   missing: 'Not installed. Fallback used.',
 } as const;
 
-export function TypographyDrawer({ element, host, edits, editVersion, locked, focus, onClose }: TypographyDrawerProps) {
-  const [scope, setScope] = useState<Scope>('this');
+export function TypographyDrawer({ element, edits, editVersion, locked, focus, scope, onScope, same, onClose }: TypographyDrawerProps) {
   const [message, setMessage] = useState<string | null>(null);
   const [localFamilies, setLocalFamilies] = useState<string[] | null>(null);
   const pickToken = useRef(0);
   const unmounted = useRef(false);
   const previewing = useRef(false);
-  const same = useSameStyle(element, 'text', host);
   const targets = scope === 'this' ? [element] : same.get();
   const doc = element.ownerDocument;
   const rootFontSize = readRootFontSize(doc);
@@ -144,7 +146,7 @@ export function TypographyDrawer({ element, host, edits, editVersion, locked, fo
       matchCount={scope === 'same' ? targets.length : same.count}
       locked={locked}
       resetDisabled={!TYPE_PROPS.some(edited)}
-      onScope={setScope}
+      onScope={onScope}
       onReset={() => edits.resetProps(element, TYPE_PROPS)}
       onClose={onClose}
     >

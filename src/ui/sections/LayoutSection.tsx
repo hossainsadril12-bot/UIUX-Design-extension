@@ -1,7 +1,8 @@
 import { useState, type ReactNode } from 'react';
 import { copyText } from '../../lib/clipboard';
+import { isTrusted } from '../../lib/trust';
 import { SIDE_ORDER, type Side, type SiblingGap } from '../../lib/measure';
-import { buildCss, SPACING_PROPS, type EditStore, type SpacingProp } from '../../lib/style-edit';
+import { buildCss, RADIUS_PROPS, SPACING_PROPS, type EditStore, type SpacingProp } from '../../lib/style-edit';
 import type { BoxModel, LayoutInfo } from '../../lib/types';
 import { edgesShorthand, formatNumber, formatPx, pxToRem } from '../../lib/units';
 import { CopyValue } from '../CopyValue';
@@ -21,6 +22,32 @@ export interface LayoutSectionProps {
 const ARROW: Record<Side, string> = { top: '↑', bottom: '↓', right: '→', left: '←' };
 const EDGE_SIDES = ['top', 'right', 'bottom', 'left'] as const;
 const PREFIX = { top: 'T', right: 'R', bottom: 'B', left: 'L' } as const;
+const REPLACED = new Set([
+  'IMG',
+  'SVG',
+  'VIDEO',
+  'AUDIO',
+  'CANVAS',
+  'IFRAME',
+  'EMBED',
+  'OBJECT',
+  'INPUT',
+  'TEXTAREA',
+  'SELECT',
+  'BUTTON',
+  'PROGRESS',
+  'METER',
+]);
+const SVG_NS = 'http://www.w3.org/2000/svg';
+// SVG elements whose geometry CSS width/height control (SVG 2); path, g, text and the like ignore them.
+const SVG_SIZED = new Set(['svg', 'rect', 'image', 'foreignObject', 'use']);
+// Shorthand order, matching RADIUS_PROPS.
+const CORNERS = [
+  { key: 'topLeft', label: 'top left', glyph: '⌜' },
+  { key: 'topRight', label: 'top right', glyph: '⌝' },
+  { key: 'bottomRight', label: 'bottom right', glyph: '⌟' },
+  { key: 'bottomLeft', label: 'bottom left', glyph: '⌞' },
+] as const;
 
 const footerButton =
   'h-9 flex-1 rounded-md border border-neutral-300 bg-white font-medium disabled:opacity-40 dark:border-neutral-700 dark:bg-neutral-950';
@@ -31,7 +58,7 @@ function Label({ children }: { children: ReactNode }) {
 
 export function LayoutSection({ element, box, layout, rootFontSize, gaps, edits, disabled }: LayoutSectionProps) {
   const [eachSide, setEachSide] = useState(false);
-  const { padding, margin, border } = box;
+  const { padding, margin, border, radius } = box;
   const differ = padding.left !== padding.right || padding.top !== padding.bottom;
   const fourPadding = eachSide || differ;
 
@@ -53,6 +80,31 @@ export function LayoutSection({ element, box, layout, rootFontSize, gaps, edits,
   );
 
   const view = element.ownerDocument.defaultView ?? window;
+  // W and H show the rendered (border-box) size. A content-box element gets width/height
+  // minus its padding and border, so it renders at exactly the typed size.
+  const contentBox = view.getComputedStyle(element).getPropertyValue('box-sizing') !== 'border-box';
+  const extraX = contentBox ? padding.left + padding.right + border.left + border.right : 0;
+  const extraY = contentBox ? padding.top + padding.bottom + border.top + border.bottom : 0;
+  // Non-replaced inline elements ignore width/height; images, media and form controls do not.
+  const sized =
+    REPLACED.has(element.tagName.toUpperCase()) ||
+    (element.namespaceURI === SVG_NS && SVG_SIZED.has(element.localName));
+  const inline = layout.display === 'inline' && !sized;
+  // display: contents has no box of its own, so width/height do nothing.
+  const noSize = inline || layout.display === 'contents';
+  const sizeField = (property: 'width' | 'height', label: string, value: number, extra: number) => (
+    <SpacingField
+      key={property}
+      label={property}
+      property={property}
+      value={value}
+      edited={edits.isEdited(element, property)}
+      rootFontSize={rootFontSize}
+      prefix={label}
+      onCommit={(px) => edits.apply(element, property, `${formatNumber(Math.max(0, px - extra))}px`)}
+      disabled={disabled || noSize}
+    />
+  );
   const spacingChanges = Object.fromEntries(
     Object.entries(edits.changes(element)).filter(([p]) => (SPACING_PROPS as readonly string[]).includes(p)),
   );
@@ -66,6 +118,14 @@ export function LayoutSection({ element, box, layout, rootFontSize, gaps, edits,
       <div className="-mt-7 mb-3 flex justify-end gap-2 font-mono text-[11px] text-neutral-600 dark:text-neutral-300">
         <span>{`${formatNumber(box.width)} × ${formatNumber(box.height)} · ${layout.label}`}</span>
         {edits.isEdited(element) && <span className="font-sans text-sky-600 dark:text-sky-400">edited</span>}
+      </div>
+
+      <div className="mb-4">
+        <Label>{noSize ? `Size (${layout.display} elements ignore width and height)` : 'Size'}</Label>
+        <div className="flex gap-1.5">
+          {sizeField('width', 'W', box.width, extraX)}
+          {sizeField('height', 'H', box.height, extraY)}
+        </div>
       </div>
 
       <div className="mb-4">
@@ -112,6 +172,13 @@ export function LayoutSection({ element, box, layout, rootFontSize, gaps, edits,
         </div>
       )}
 
+      <div className="mb-4">
+        <Label>Radius</Label>
+        <div className="grid grid-cols-2 gap-1.5">
+          {CORNERS.map((c, i) => field(RADIUS_PROPS[i]!, `radius ${c.label}`, radius[c.key], c.glyph))}
+        </div>
+      </div>
+
       {hasBorder && (
         <div className="mb-4 flex items-center gap-2">
           <span className="text-[11px] text-neutral-500">Border</span>
@@ -136,7 +203,9 @@ export function LayoutSection({ element, box, layout, rootFontSize, gaps, edits,
                 key={side}
                 type="button"
                 title={`${pxToRem(g.gap, rootFontSize)} · click to copy`}
-                onClick={() => void copyText(formatPx(g.gap))}
+                onClick={(e) => {
+                  if (isTrusted(e.nativeEvent)) void copyText(formatPx(g.gap));
+                }}
                 className="flex h-11 flex-col justify-center rounded-md border border-neutral-200 bg-white px-2.5 text-left dark:border-neutral-700 dark:bg-neutral-950"
               >
                 <span className="truncate text-[11px] text-neutral-500">{`${ARROW[side]} ${g.label}`}</span>

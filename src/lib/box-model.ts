@@ -1,4 +1,4 @@
-import type { BoxModel, BoxRects, Edges, LayoutInfo, RectLike, StyleLike } from './types';
+import type { BoxModel, BoxRects, Corners, Edges, LayoutInfo, RectLike, StyleLike } from './types';
 
 const px = (style: StyleLike, property: string): number => {
   const value = parseFloat(style.getPropertyValue(property));
@@ -12,6 +12,21 @@ const edges = (style: StyleLike, prefix: string, suffix = ''): Edges => ({
   left: px(style, `${prefix}-left${suffix}`),
 });
 
+/** A corner radius in px. An elliptical pair uses its first value; a % resolves against the width. */
+const corner = (style: StyleLike, property: string, width: number): number => {
+  const first = style.getPropertyValue(property).trim().split(/\s+/)[0] ?? '';
+  const value = parseFloat(first);
+  if (!Number.isFinite(value)) return 0;
+  return first.endsWith('%') ? (value / 100) * width : value;
+};
+
+const corners = (style: StyleLike, width: number): Corners => ({
+  topLeft: corner(style, 'border-top-left-radius', width),
+  topRight: corner(style, 'border-top-right-radius', width),
+  bottomRight: corner(style, 'border-bottom-right-radius', width),
+  bottomLeft: corner(style, 'border-bottom-left-radius', width),
+});
+
 export function getBoxModel(style: StyleLike, rect: RectLike): BoxModel {
   return {
     width: rect.width,
@@ -19,6 +34,7 @@ export function getBoxModel(style: StyleLike, rect: RectLike): BoxModel {
     margin: edges(style, 'margin'),
     border: edges(style, 'border', '-width'),
     padding: edges(style, 'padding'),
+    radius: corners(style, rect.width),
   };
 }
 

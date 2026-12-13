@@ -5,6 +5,7 @@ vi.mock('../lib/trust', () => ({ isTrusted: vi.fn(() => true) }));
 vi.mock('../lib/clipboard', () => ({ copyText: vi.fn(() => Promise.resolve(true)) }));
 
 import { copyText } from '../lib/clipboard';
+import { isTrusted } from '../lib/trust';
 import { createEditStore, type EditStore } from '../lib/style-edit';
 import { PanelFooter } from './PanelFooter';
 
@@ -30,6 +31,14 @@ describe('PanelFooter', () => {
     expect(screen.getByText('color #ff0000 · h1#a')).toBeTruthy();
     fireEvent.click(screen.getByLabelText('Reset font-size 18px'));
     expect(b.style.getPropertyValue('font-size')).toBe('');
+  });
+
+  it('Copy CSS ignores an untrusted click', () => {
+    edits.apply(a, 'font-size', '18px');
+    render(<PanelFooter edits={edits} selected={a} locked={false} />);
+    vi.mocked(isTrusted).mockReturnValueOnce(false);
+    fireEvent.click(screen.getByText('Copy CSS'));
+    expect(copyText).not.toHaveBeenCalled();
   });
 
   it('Copy CSS copies the selected element changes; Reset all clears', () => {

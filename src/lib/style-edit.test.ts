@@ -6,6 +6,7 @@ import {
   createEditStore,
   nudge,
   parseLength,
+  radiusShorthand,
   SPACING_PROPS,
 } from './style-edit';
 
@@ -31,6 +32,12 @@ describe('parseLength', () => {
 });
 
 describe('clampSpacing and allowsNegative', () => {
+  it('never lets a corner radius go below 0', () => {
+    expect(allowsNegative('border-top-left-radius')).toBe(false);
+    expect(clampSpacing('border-bottom-right-radius', -5)).toBe(0);
+    expect(SPACING_PROPS).toContain('border-bottom-left-radius');
+  });
+
   it('allows negative values for margin only', () => {
     expect(allowsNegative('margin-left')).toBe(true);
     expect(allowsNegative('padding-left')).toBe(false);
@@ -65,8 +72,10 @@ describe('nudge', () => {
   });
 });
 
-it('lists the ten spacing properties', () => {
-  expect(SPACING_PROPS).toHaveLength(10);
+it('lists the ten spacing properties, the four corner radii, width and height', () => {
+  expect(SPACING_PROPS).toHaveLength(16);
+  expect(SPACING_PROPS).toContain('width');
+  expect(clampSpacing('height', -3)).toBe(0);
 });
 
 describe('createEditStore', () => {
@@ -166,6 +175,32 @@ describe('buildCss', () => {
 
   it('is empty without changes', () => {
     expect(buildCss({}, current)).toBe('');
+  });
+
+  it('radiusShorthand keeps the short form when each corner is circular, and fills empty corners with 0px', () => {
+    expect(radiusShorthand(['8px 8px', '8px', '8px', '8px'])).toBe('8px');
+    expect(radiusShorthand(['', '4px', '', '4px'])).toBe('0px 4px');
+  });
+
+  it('writes elliptical corners as "horizontal / vertical" radius lists', () => {
+    const radii = (p: string) => (p === 'border-top-right-radius' ? '8px 4px' : p.endsWith('-radius') ? '8px' : current(p));
+    expect(buildCss({ 'border-top-left-radius': '8px' }, radii)).toBe('border-radius: 8px / 8px 4px 8px 8px;');
+  });
+
+  it('collapses corner radius edits into one border-radius line', () => {
+    const radii = (p: string) => (p.endsWith('-radius') ? '4px' : current(p));
+    expect(buildCss({ 'border-top-left-radius': '12px' }, radii)).toBe('border-radius: 12px 4px 4px;');
+    expect(
+      buildCss(
+        {
+          'border-top-left-radius': '8px',
+          'border-top-right-radius': '8px',
+          'border-bottom-right-radius': '8px',
+          'border-bottom-left-radius': '8px',
+        },
+        radii,
+      ),
+    ).toBe('border-radius: 8px;');
   });
 
   it('collapses padding with current values for unchanged sides (spec example)', () => {

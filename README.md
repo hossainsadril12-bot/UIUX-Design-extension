@@ -58,15 +58,18 @@ Phase 2 page: open `http://localhost:4321/measure` with the same server.
 
 ## Live edit (Phase 4a)
 
-Select an element, then click ✎ on a Typography row (font, size, weight, line height, letter spacing) or a Colors row (text, background, border). An edit drawer opens beside the panel.
+Select an element. In the Typography section, edit Size, Weight, Line height and Letter spacing right in their boxes; click the Font box to open the font list in a drawer beside the panel. In the Colors section, click a colour's swatch (text, background, border) to open the colour drawer. Click a colour's value box to copy it in the format picked on the Colors header (HEX, RGB, HSL or OKLCH; the panel remembers your choice).
 
 - The page updates live. Type a value, press ↑/↓ (±1, Shift ±10; letter spacing ±0.1), or drag a field's label to scrub.
 - Line height: a number below 5 is unitless (`1.5`); 5 or more, `px` or `rem` is px; `normal` works too. Letter spacing takes px or em.
 - Font: search fonts on this page, 300 popular Google Fonts, or type a local font name. In Chrome, "Show local fonts" lists installed fonts (Chrome asks once per site). Hovering a font previews it. Hovering or picking a row from the Google Fonts list adds one stylesheet from `fonts.googleapis.com` to the page (sent with no referrer). Page fonts and local fonts never load anything, even when their name matches a Google font.
-- Weight: ● marks weights the font really has; other weights are faked by the browser.
+- Weight: in the font drawer, ● marks weights the font really has; other weights are faked by the browser. The Weight box in the panel lists 100–900 by name (for example 600 Semi Bold).
 - Text color works on any element with visible text, including text inside child elements (for example a link whose text sits in a `<span>`). Children inherit it unless they set their own color. A transparent background shows as "Background · none" and can be edited too.
-- Apply to: "This element" or "Same style". Same style means the same font, size, weight, line height and letter spacing for typography and text color, and the same tag and classes for background and border. A same-style edit is one edit: resetting it on any element resets all of them.
+- Apply to: "This element" or "Same style", on the Typography header (it also sets the font list's scope) and in the colour drawer. It starts on "This element" for each new selection. Same style means the same font, size, weight, line height and letter spacing for typography and text color, and the same tag and classes for background and border. A same-style edit is one edit: resetting it on any element resets all of them.
 - Before / After in the panel header compares the original page; hold `B` to peek. Editing is locked in Before.
+- Layout: W and H set the element's on-screen size in px (padding and border are allowed for, so the typed number is the rendered size). Plain inline elements and `display: contents` ignore size, so the boxes are disabled for them; images, buttons, form controls and SVG shapes can be sized. Radius has one box per corner. Layout Reset clears size, padding, margin and radius.
+- Copy styles, under the element path, copies the selected element's look as one CSS rule: text, colours (in the chosen format, also inside gradients and shadows), padding, margin, border, radius, shadow, opacity and flex/grid layout. Default values and width/height are left out. Copy CSS in the footer copies only your edits.
+- The inspect overlay hides while the mouse is on the panel or you type in a panel box, and comes back when you move over the page.
 - Edits · N lists every edit with its own reset. Reset all and Copy CSS sit in the panel footer. Esc closes the drawer (or first closes an open font list or Edits list).
 - Edits are temporary: a reload removes them.
 
@@ -129,6 +132,16 @@ Run each item on the test page in Chrome (`npm run dev`) and again in Firefox (`
 - [ ] 41. On the `.important` box, edit padding top, then press Reset: the inline `padding-top: 4px !important` is back (check in DevTools).
 - [ ] 42. Edit two elements, close the panel (Esc ×2 or ✕), and reopen it: the edits are still on the page. Reset all restores both. A page reload also removes edits.
 - [ ] 43. Repeat 32, 36 and 41 in Firefox.
+- [ ] 44. Typography boxes: typing a size and pressing Enter, ↑/↓, and dragging the "Size" label all change the page; with "Same style · N" on the Typography header, all matches change.
+- [ ] 45. Colors: the HEX/RGB/HSL/OKLCH tabs switch every colour; the choice is kept after closing and reopening the panel; the swatch opens the colour drawer; the value box copies.
+- [ ] 46. With Before on, every Typography box, the Weight list, the Font box, the scope switch and the colour swatches are disabled and show the original values.
+- [ ] 47. Repeat 44–46 in the light theme. On an element with a transparent background, the "Background · none" box opens the colour drawer.
+- [ ] 48. On `test-pages/demo.html`, select "Get started": type 220 in W and the button is 220px wide; ↑ on H adds 1px; Layout Reset restores 125 × 40.
+- [ ] 49. Select an image or a button: W and H are enabled. Select a link inside a sentence: they are disabled with "inline elements ignore width and height".
+- [ ] 50. Set each Radius corner on a card; the Layout preview shows one `border-radius` line.
+- [ ] 51. Copy styles on "Get started" pastes a `.btn { … }` rule with `padding: 12px 20px;` and `border-radius: 12px;`. Switch to RGB and copy again: colours are `rgb(…)`. Select another element: the button reads "Copy styles" again.
+- [ ] 52. With the mouse on the panel the overlay is hidden; moving back over the page shows it again. Reloading the extension, then using the old tab, shows no "Extension context invalidated" error.
+- [ ] 53. Repeat 48–51 in Firefox.
 
 ## Known limits
 

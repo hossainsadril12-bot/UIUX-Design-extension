@@ -1,8 +1,16 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+const prefs = vi.hoisted(() => ({ format: 'hex' as string, saved: [] as string[], invalidated: false }));
+// After the extension is reloaded, an old content script's storage calls reject.
+const stored = <T,>(value: () => T) =>
+  prefs.invalidated ? Promise.reject(new Error('Extension context invalidated.')) : Promise.resolve(value());
 vi.mock('../lib/theme', () => ({
-  themeItem: { getValue: () => Promise.resolve('dark'), setValue: () => Promise.resolve() },
+  themeItem: { getValue: () => stored(() => 'dark'), setValue: () => stored(() => undefined) },
+  colorFormatItem: {
+    getValue: () => stored(() => prefs.format),
+    setValue: (v: string) => stored(() => void prefs.saved.push(v)),
+  },
 }));
 
 const capture = vi.hoisted(() => ({
@@ -19,6 +27,11 @@ vi.mock('../lib/pixel-pick', () => ({
 // happy-dom events are untrusted; tests flip this to simulate trusted/untrusted input.
 vi.mock('../lib/trust', () => ({ isTrusted: vi.fn(() => true) }));
 
+vi.mock('../lib/match', async (orig) => {
+  const real = await orig<typeof import('../lib/match')>();
+  return { ...real, findSameStyle: vi.fn(real.findSameStyle) };
+});
+
 const drawerElements = vi.hoisted(() => [] as Element[]);
 vi.mock('./drawers/TypographyDrawer', async (orig) => {
   const real = await orig<typeof import('./drawers/TypographyDrawer')>();
@@ -31,6 +44,7 @@ vi.mock('./drawers/TypographyDrawer', async (orig) => {
   };
 });
 
+import { findSameStyle } from '../lib/match';
 import { isTrusted } from '../lib/trust';
 import { createEditStore } from '../lib/style-edit';
 import { App } from './App';
@@ -40,6 +54,9 @@ let onClose: ReturnType<typeof vi.fn<() => void>>;
 
 beforeEach(() => {
   vi.mocked(isTrusted).mockReturnValue(true);
+  prefs.format = 'hex';
+  prefs.saved = [];
+  prefs.invalidated = false;
   // happy-dom has no FontFaceSet; real browsers do.
   Object.defineProperty(document, 'fonts', { value: { forEach: () => {} }, configurable: true });
   capture.impl = () => Promise.resolve({ r: 1, g: 2, b: 3, a: 1 });
@@ -60,6 +77,29 @@ const key = (target: EventTarget, k: string) =>
       new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true, composed: true }),
     );
   });
+
+describe('App storage after the extension is reloaded', () => {
+  it('keeps working without unhandled rejections when storage calls fail', async () => {
+    prefs.invalidated = true;
+    const unhandled = vi.fn();
+    window.addEventListener('unhandledrejection', unhandled);
+    process.on('unhandledRejection', unhandled);
+    try {
+      await act(async () => {
+        render(<App host={host} edits={createEditStore()} onClose={onClose} />, { container: host });
+      });
+      await act(async () => {
+        fireEvent.click(screen.getByText('Light'));
+      });
+      await new Promise((r) => setTimeout(r, 0));
+      expect(screen.getByText('Dark')).toBeTruthy();
+      expect(unhandled).not.toHaveBeenCalled();
+    } finally {
+      window.removeEventListener('unhandledrejection', unhandled);
+      process.off('unhandledRejection', unhandled);
+    }
+  });
+});
 
 describe('App key handling', () => {
   it('does not toggle inspect for a key typed in an input inside a shadow root', async () => {
@@ -464,7 +504,7 @@ describe('edit drawer and Before/After', () => {
 
   it('opens the typography drawer from a pencil and Esc closes it first', async () => {
     await renderSelected();
-    fireEvent.click(screen.getByLabelText('Edit size'));
+    fireEvent.click(screen.getByLabelText('Edit font'));
     expect(screen.getByText('Edit typography')).toBeTruthy();
     key(document.body, 'Escape');
     expect(screen.queryByText('Edit typography')).toBeNull();
@@ -491,9 +531,103 @@ describe('edit drawer and Before/After', () => {
     edits.apply(el, 'color', '#ff0000');
     fireEvent.click(screen.getByRole('button', { name: 'Before' }));
     expect(edits.isSuspended()).toBe(true);
-    expect((screen.getByLabelText('Edit size') as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByLabelText('Edit font') as HTMLButtonElement).disabled).toBe(true);
     fireEvent.click(screen.getByRole('button', { name: 'After' }));
     expect(edits.isSuspended()).toBe(false);
+  });
+
+  it('loads the saved colour format and saves a new choice', async () => {
+    prefs.format = 'hsl';
+    document.getElementById('pageEl')!.style.color = 'rgb(10, 20, 30)';
+    await renderSelected();
+    expect(screen.getByRole('button', { name: 'HSL' }).getAttribute('aria-pressed')).toBe('true');
+    fireEvent.click(screen.getByRole('button', { name: 'RGB' }));
+    expect(prefs.saved.at(-1)).toBe('rgb');
+    expect(screen.getByRole('button', { name: 'RGB' }).getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('a bad stored colour format leaves HEX selected', async () => {
+    prefs.format = 'HEX';
+    await renderSelected();
+    expect(screen.getByRole('button', { name: 'HEX' }).getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('a Same style box edit changes every match and is one edit; Reset all restores; Before locks', async () => {
+    const twin = document.createElement('div');
+    twin.textContent = 'Hello';
+    document.body.appendChild(twin);
+    const { el, edits } = await renderSelected();
+    fireEvent.click(within(screen.getByRole('group', { name: 'Apply typography to' })).getByRole('button', { name: /Same style/ }));
+    const size = screen.getByLabelText('Size');
+    fireEvent.change(size, { target: { value: '22' } });
+    fireEvent.keyDown(size, { key: 'Enter' });
+    expect(el.style.getPropertyValue('font-size')).toBe('22px');
+    expect(twin.style.getPropertyValue('font-size')).toBe('22px');
+    expect(edits.list()).toEqual([expect.objectContaining({ property: 'font-size' })]);
+    expect(edits.list()[0]!.count).toBeGreaterThanOrEqual(2);
+    expect(screen.getByText('Edits · 1')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Before' }));
+    expect((screen.getByLabelText('Size') as HTMLInputElement).disabled).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: 'After' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Reset all' }));
+    expect(el.style.getPropertyValue('font-size')).toBe('');
+    expect(twin.style.getPropertyValue('font-size')).toBe('');
+  });
+
+  it('a new selection while Same style is on does not scan during render (M6)', async () => {
+    const { el } = await renderSelected();
+    fireEvent.click(within(screen.getByRole('group', { name: 'Apply typography to' })).getByRole('button', { name: /Same style/ }));
+    const other = document.createElement('p');
+    other.textContent = 'Other';
+    document.body.appendChild(other);
+    document.elementFromPoint = vi.fn(() => other);
+    vi.mocked(findSameStyle).mockClear();
+    act(() => {
+      other.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1, clientX: 5, clientY: 5 }));
+    });
+    expect(findSameStyle).not.toHaveBeenCalled();
+    expect(el).toBeTruthy();
+  });
+
+  it('the typography scope resets to This element on a new selection', async () => {
+    const { el } = await renderSelected();
+    const sectionScope = () => screen.getByRole('group', { name: 'Apply typography to' });
+    fireEvent.click(within(sectionScope()).getByRole('button', { name: /Same style/ }));
+    expect(within(sectionScope()).getByRole('button', { name: /Same style/ }).getAttribute('aria-pressed')).toBe('true');
+    const other = document.createElement('p');
+    other.textContent = 'Other';
+    document.body.appendChild(other);
+    document.elementFromPoint = vi.fn(() => other);
+    act(() => {
+      other.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1, clientX: 5, clientY: 5 }));
+    });
+    document.elementFromPoint = vi.fn(() => el);
+    act(() => {
+      el.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1, clientX: 5, clientY: 5 }));
+    });
+    expect(within(sectionScope()).getByRole('button', { name: 'This element' }).getAttribute('aria-pressed')).toBe('true');
+    other.remove();
+  });
+
+  it('the section scope and the font drawer scope are the same', async () => {
+    await renderSelected();
+    fireEvent.click(within(screen.getByRole('group', { name: 'Apply typography to' })).getByRole('button', { name: /Same style/ }));
+    fireEvent.click(screen.getByLabelText('Edit font'));
+    const drawerScope = screen.getByRole('group', { name: 'Apply to' });
+    expect(within(drawerScope).getByRole('button', { name: /Same style/ }).getAttribute('aria-pressed')).toBe('true');
+    fireEvent.click(within(drawerScope).getByRole('button', { name: 'This element' }));
+    expect(
+      within(screen.getByRole('group', { name: 'Apply typography to' })).getByRole('button', { name: 'This element' }).getAttribute('aria-pressed'),
+    ).toBe('true');
+  });
+
+  it('editing size in the panel box changes the page without opening a drawer', async () => {
+    const { el } = await renderSelected();
+    const size = screen.getByLabelText('Size');
+    fireEvent.change(size, { target: { value: '22' } });
+    fireEvent.keyDown(size, { key: 'Enter' });
+    expect(el.style.getPropertyValue('font-size')).toBe('22px');
+    expect(screen.queryByText('Edit typography')).toBeNull();
   });
 
   it('hides the inspect overlay while an edit drawer is open, and shows it again on close', async () => {
@@ -505,6 +639,61 @@ describe('edit drawer and Before/After', () => {
     expect(sizeLabel()).toBeNull();
     key(document.body, 'Escape');
     expect(screen.queryByText('Edit background color')).toBeNull();
+    expect(sizeLabel()).toBeTruthy();
+  });
+
+  it('hides the inspect overlay while the pointer is over the panel, and shows it again on leave', async () => {
+    await renderSelected();
+    const sizeLabel = () => screen.queryByText(/^\S+ × \S+$/);
+    const panel = screen.getByTestId('panel-area');
+    expect(sizeLabel()).toBeTruthy();
+    fireEvent.mouseOver(panel);
+    expect(sizeLabel()).toBeNull();
+    fireEvent.mouseOut(panel);
+    expect(sizeLabel()).toBeTruthy();
+  });
+
+  it('keeps the overlay hidden while a panel field has focus, even after the pointer leaves', async () => {
+    await renderSelected();
+    const sizeLabel = () => screen.queryByText(/^\S+ × \S+$/);
+    const panel = screen.getByTestId('panel-area');
+    const field = screen.getByLabelText('margin top');
+    fireEvent.mouseOver(panel);
+    fireEvent.focus(field);
+    fireEvent.mouseOut(panel);
+    expect(sizeLabel()).toBeNull();
+    fireEvent.blur(field);
+    expect(sizeLabel()).toBeTruthy();
+  });
+
+  it('shows the overlay again when the pointer moves on the page, even if a panel field kept focus', async () => {
+    const { el } = await renderSelected();
+    const sizeLabel = () => screen.queryByText(/^\S+ × \S+$/);
+    const panel = screen.getByTestId('panel-area');
+    fireEvent.mouseOver(panel);
+    fireEvent.focus(screen.getByLabelText('margin top'));
+    fireEvent.mouseOut(panel);
+    expect(sizeLabel()).toBeNull();
+    fireEvent.mouseMove(el);
+    expect(sizeLabel()).toBeTruthy();
+  });
+
+  it('shows the overlay again when Before disables the focused field', async () => {
+    await renderSelected();
+    const sizeLabel = () => screen.queryByText(/^\S+ × \S+$/);
+    const panel = screen.getByTestId('panel-area');
+    fireEvent.mouseOver(panel);
+    fireEvent.focus(screen.getByLabelText('margin top'));
+    fireEvent.click(screen.getByRole('button', { name: 'Before' }));
+    fireEvent.mouseOut(panel);
+    expect(sizeLabel()).toBeTruthy();
+  });
+
+  it('ignores untrusted pointer events over the panel', async () => {
+    await renderSelected();
+    const sizeLabel = () => screen.queryByText(/^\S+ × \S+$/);
+    vi.mocked(isTrusted).mockReturnValue(false);
+    fireEvent.mouseOver(screen.getByTestId('panel-area'));
     expect(sizeLabel()).toBeTruthy();
   });
 
@@ -600,7 +789,7 @@ describe('edit drawer and Before/After', () => {
 
   it('closes the drawer when the selection changes', async () => {
     const { el } = await renderSelected();
-    fireEvent.click(screen.getByLabelText('Edit size'));
+    fireEvent.click(screen.getByLabelText('Edit font'));
     expect(screen.getByText('Edit typography')).toBeTruthy();
     const other = document.createElement('p');
     other.textContent = 'Other';
@@ -615,7 +804,7 @@ describe('edit drawer and Before/After', () => {
 
   it('never renders the open drawer for the newly selected element (M6)', async () => {
     const { el } = await renderSelected();
-    fireEvent.click(screen.getByLabelText('Edit size'));
+    fireEvent.click(screen.getByLabelText('Edit font'));
     expect(drawerElements).toContain(el);
     const other = document.createElement('p');
     other.textContent = 'Other';

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { copyText } from '../lib/clipboard';
+import { isTrusted } from '../lib/trust';
 
 export interface CopyValueProps {
   value: string;
@@ -19,8 +20,8 @@ export function CopyValue({ value, label }: CopyValueProps) {
     <button
       type="button"
       title={`Copy ${value}`}
-      onClick={async () => {
-        if (await copyText(value)) setCopied(true);
+      onClick={async (e) => {
+        if (isTrusted(e.nativeEvent) && (await copyText(value))) setCopied(true);
       }}
       className="rounded px-1 text-left font-mono hover:bg-neutral-100 dark:hover:bg-neutral-800"
     >

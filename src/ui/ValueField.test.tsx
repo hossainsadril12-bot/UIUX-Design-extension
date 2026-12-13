@@ -109,3 +109,31 @@ describe('ValueField', () => {
     expect(onCommit).not.toHaveBeenCalled();
   });
 });
+
+describe('ValueField stacked', () => {
+  it('puts the label above the box and keeps a suffix inside it', () => {
+    renderIt({ stacked: true, suffix: <span>1rem</span> });
+    const box = input().parentElement!;
+    expect(box.textContent).toContain('1rem');
+    expect(box.textContent).not.toContain('Size');
+    expect(box.previousElementSibling?.textContent).toBe('Size');
+    // flex-1 in the column wrapper would shrink the box below its 30px height.
+    expect(box.className.split(' ')).not.toContain('flex-1');
+    expect(box.className).toContain('h-[30px]');
+  });
+
+  it('the stacked label is still the scrub handle', () => {
+    renderIt({ stacked: true });
+    const label = input().parentElement!.previousElementSibling as HTMLElement;
+    fireEvent.pointerDown(label, { clientX: 0, pointerId: 1 });
+    fireEvent.pointerMove(label, { clientX: 3, pointerId: 1 });
+    expect(onCommit).toHaveBeenLastCalledWith('19px');
+  });
+
+  it('marks an edited stacked field on the label and the box', () => {
+    renderIt({ stacked: true, edited: true });
+    const box = input().parentElement!;
+    expect(box.className).toContain('border-sky-500');
+    expect(box.previousElementSibling?.textContent).toContain('●');
+  });
+});

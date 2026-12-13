@@ -1,11 +1,15 @@
-import { useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { copyText } from '../lib/clipboard';
+import { cssSelectorFor, elementCss } from '../lib/element-css';
+import { isTrusted } from '../lib/trust';
 import { elementLabel, getChildTarget, getParentTarget } from '../lib/element-tree';
 import { createInspectDeps, inspectElement } from '../lib/inspect';
 import { siblingGaps, type SiblingGap } from '../lib/measure';
+import type { ColorFormat } from '../lib/color-format';
 import type { EditStore } from '../lib/style-edit';
 import type { ColorRole, InspectData } from '../lib/types';
 import type { EditableColorRole } from './drawers/ColorDrawer';
-import type { TypeProp } from './drawers/TypographyDrawer';
+import type { SameStyle, Scope } from './drawers/Drawer';
 import { Breadcrumb } from './sections/Breadcrumb';
 import { ColorSection } from './sections/ColorSection';
 import { LayoutSection } from './sections/LayoutSection';
@@ -19,11 +23,18 @@ export interface DetailsProps {
   /** Changes whenever an edit is applied or reset, so values are read again. */
   editVersion: number;
   locked: boolean;
-  onEditTypography: (focus: TypeProp) => void;
+  /** Opens the font drawer from the Font box. */
+  onOpenFont: () => void;
+  /** Typography scope, shared with the font drawer. */
+  typeScope: Scope;
+  onTypeScope: (scope: Scope) => void;
+  typeSame: SameStyle;
   onEditColor: (role: EditableColorRole) => void;
+  colorFormat: ColorFormat;
+  onColorFormat: (format: ColorFormat) => void;
 }
 
-// One id per element, so per-element UI state in LayoutSection resets on a new selection.
+// One id per element, so per-element UI state (LayoutSection, CopyStyles) resets on a new selection.
 const elementIds = new WeakMap<Element, number>();
 let nextElementId = 0;
 export const elementId = (el: Element) => {
@@ -35,6 +46,36 @@ export const elementId = (el: Element) => {
   return id;
 };
 
+/** Copies the element's own look (colours in the chosen format) as one CSS rule. */
+function CopyStyles({ element, format }: { element: Element; format: ColorFormat }) {
+  const [copied, setCopied] = useState(false);
+  useEffect(() => {
+    if (!copied) return;
+    const timer = setTimeout(() => setCopied(false), 1200);
+    return () => clearTimeout(timer);
+  }, [copied]);
+  const copy = async () => {
+    const view = element.ownerDocument.defaultView ?? window;
+    const css = elementCss(view.getComputedStyle(element), cssSelectorFor(element), format);
+    if (await copyText(css)) setCopied(true);
+  };
+  return (
+    <div className="flex justify-end px-3 pb-2">
+      <button
+        type="button"
+        aria-label="Copy styles"
+        title="Copy this element's CSS (text, colours, spacing, border, radius, shadow, layout)"
+        onClick={(e) => {
+          if (isTrusted(e.nativeEvent)) void copy();
+        }}
+        className="rounded-md border border-neutral-200 bg-white px-2 py-1 text-[11px] font-medium hover:border-neutral-400 dark:border-neutral-700 dark:bg-neutral-950"
+      >
+        {copied ? 'Copied' : 'Copy styles'}
+      </button>
+    </div>
+  );
+}
+
 type Result = { data: InspectData; gaps: SiblingGap[] } | { error: string } | null;
 
 function editedRoles(changes: Record<string, string>): ReadonlySet<ColorRole> {
@@ -45,7 +86,21 @@ function editedRoles(changes: Record<string, string>): ReadonlySet<ColorRole> {
   return roles;
 }
 
-export function Details({ hovered, selected, onSelect, edits, editVersion, locked, onEditTypography, onEditColor }: DetailsProps) {
+export function Details({
+  hovered,
+  selected,
+  onSelect,
+  edits,
+  editVersion,
+  locked,
+  onOpenFont,
+  typeScope,
+  onTypeScope,
+  typeSame,
+  onEditColor,
+  colorFormat,
+  onColorFormat,
+}: DetailsProps) {
   const result = useMemo<Result>(() => {
     if (!selected || !selected.isConnected) return null;
     try {
@@ -83,8 +138,11 @@ export function Details({ hovered, selected, onSelect, edits, editVersion, locke
   return (
     <>
       <Breadcrumb crumbs={data.crumbs} onSelect={onSelect} onWheelStep={step} />
+      <CopyStyles key={`copy-${elementId(data.element)}`} element={data.element} format={colorFormat} />
       <ColorSection
         colors={data.colors}
+        format={colorFormat}
+        onFormat={onColorFormat}
         onEdit={onEditColor}
         locked={locked}
         editedRoles={editedRoles(edits.changes(data.element))}
@@ -92,9 +150,16 @@ export function Details({ hovered, selected, onSelect, edits, editVersion, locke
       <TypographySection
         typography={data.typography}
         rootFontSize={data.rootFontSize}
-        onEdit={onEditTypography}
-        locked={locked}
-        isEdited={(p) => edits.isEdited(data.element, p)}
+        edit={{
+          element: data.element,
+          edits,
+          locked,
+          scope: typeScope,
+          matchCount: typeScope === 'same' ? typeSame.get().length : typeSame.count,
+          targets: () => (typeScope === 'this' ? [data.element] : typeSame.get()),
+          onScope: onTypeScope,
+          onOpenFont,
+        }}
       />
       <LayoutSection
         key={elementId(data.element)}

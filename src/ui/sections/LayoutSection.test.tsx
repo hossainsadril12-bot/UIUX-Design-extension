@@ -2,8 +2,10 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('../../lib/clipboard', () => ({ copyText: vi.fn(() => Promise.resolve(true)) }));
+vi.mock('../../lib/trust', () => ({ isTrusted: vi.fn(() => true) }));
 
 import { copyText } from '../../lib/clipboard';
+import { isTrusted } from '../../lib/trust';
 import { createEditStore, type EditStore } from '../../lib/style-edit';
 import type { BoxModel, LayoutInfo } from '../../lib/types';
 import { LayoutSection } from './LayoutSection';
@@ -14,6 +16,7 @@ const box = (padding = { top: 12, right: 24, bottom: 12, left: 24 }): BoxModel =
   margin: { top: 16, right: 0, bottom: 16, left: 0 },
   border: { top: 0, right: 0, bottom: 0, left: 0 },
   padding,
+  radius: { topLeft: 6, topRight: 6, bottomRight: 6, bottomLeft: 6 },
 });
 const flex: LayoutInfo = { display: 'flex', kind: 'flex', label: 'flex row', rowGap: 8, columnGap: 8 };
 const block: LayoutInfo = { display: 'block', kind: 'other', label: 'block', rowGap: 0, columnGap: 0 };
@@ -36,6 +39,84 @@ const renderIt = (over: Partial<Parameters<typeof LayoutSection>[0]> = {}) =>
   render(<LayoutSection element={el} box={box()} layout={flex} rootFontSize={16} gaps={[]} edits={edits} {...over} />);
 
 describe('LayoutSection', () => {
+  it('shows W and H with the rendered size', () => {
+    renderIt();
+    expect((screen.getByLabelText('width') as HTMLInputElement).value).toBe('176');
+    expect((screen.getByLabelText('height') as HTMLInputElement).value).toBe('44');
+  });
+
+  it('a content-box element gets width minus padding and border, so it renders at the typed size', () => {
+    el.style.border = '2px solid red';
+    renderIt({ box: { ...box(), border: { top: 2, right: 2, bottom: 2, left: 2 } } });
+    const w = screen.getByLabelText('width');
+    fireEvent.change(w, { target: { value: '200' } });
+    fireEvent.keyDown(w, { key: 'Enter' });
+    // 200 - 24 - 24 padding - 2 - 2 border
+    expect(el.style.getPropertyValue('width')).toBe('148px');
+    expect(el.style.getPropertyPriority('width')).toBe('important');
+  });
+
+  it('a border-box element gets the typed size as is', () => {
+    el.style.boxSizing = 'border-box';
+    renderIt();
+    const h = screen.getByLabelText('height');
+    fireEvent.change(h, { target: { value: '60' } });
+    fireEvent.keyDown(h, { key: 'Enter' });
+    expect(el.style.getPropertyValue('height')).toBe('60px');
+  });
+
+  it('keeps W and H enabled for images, which are inline but honour width and height', () => {
+    el = document.createElement('img');
+    document.body.appendChild(el);
+    renderIt({ layout: { ...block, display: 'inline', label: 'inline' } });
+    expect((screen.getByLabelText('width') as HTMLInputElement).disabled).toBe(false);
+  });
+
+  it('keeps W and H enabled for buttons and SVG shapes', () => {
+    for (const node of [document.createElement('button'), document.createElementNS('http://www.w3.org/2000/svg', 'rect')]) {
+      el = node as unknown as HTMLElement;
+      document.body.appendChild(el);
+      const { unmount } = renderIt({ layout: { ...block, display: 'inline', label: 'inline' } });
+      expect((screen.getByLabelText('width') as HTMLInputElement).disabled).toBe(false);
+      unmount();
+    }
+    el = document.createElementNS('http://www.w3.org/2000/svg', 'path') as unknown as HTMLElement;
+    document.body.appendChild(el);
+    renderIt({ layout: { ...block, display: 'inline', label: 'inline' } });
+    expect((screen.getByLabelText('width') as HTMLInputElement).disabled).toBe(true);
+  });
+
+  it('disables W and H for inline elements, which ignore them', () => {
+    el = document.createElement('span');
+    document.body.appendChild(el);
+    renderIt({ layout: { ...block, display: 'inline', label: 'inline' } });
+    expect((screen.getByLabelText('width') as HTMLInputElement).disabled).toBe(true);
+    expect((screen.getByLabelText('height') as HTMLInputElement).disabled).toBe(true);
+  });
+
+  it('shows four corner radius fields, and editing one writes that corner only', () => {
+    renderIt();
+    for (const c of ['top left', 'top right', 'bottom right', 'bottom left']) {
+      expect((screen.getByLabelText(`radius ${c}`) as HTMLInputElement).value).toBe('6');
+    }
+    const tl = screen.getByLabelText('radius top left');
+    fireEvent.change(tl, { target: { value: '20' } });
+    fireEvent.keyDown(tl, { key: 'Enter' });
+    expect(el.style.getPropertyValue('border-top-left-radius')).toBe('20px');
+    expect(edits.changes(el)).toEqual({ 'border-top-left-radius': '20px' });
+  });
+
+  it('Reset in the Layout section also resets radius edits', () => {
+    const { rerender } = renderIt();
+    const br = screen.getByLabelText('radius bottom right');
+    fireEvent.keyDown(br, { key: 'ArrowUp' });
+    expect(edits.isEdited(el, 'border-bottom-right-radius')).toBe(true);
+    // The app re-renders on every edit; do the same here so Reset sees it.
+    rerender(<LayoutSection element={el} box={box()} layout={flex} rootFontSize={16} gaps={[]} edits={edits} />);
+    fireEvent.click(screen.getByText('Reset'));
+    expect(edits.isEdited(el)).toBe(false);
+  });
+
   it('shows size and layout label, two padding fields and four margin fields', () => {
     renderIt();
     expect(screen.getByText('176 × 44 · flex row')).toBeTruthy();
@@ -98,8 +179,16 @@ describe('LayoutSection', () => {
     expect(screen.getByText('↓ none')).toBeTruthy();
     expect(screen.getByText('→ none')).toBeTruthy();
     expect(screen.getByText('← none')).toBeTruthy();
+    vi.mocked(isTrusted).mockReturnValueOnce(false);
+    fireEvent.click(card);
+    expect(copyText).not.toHaveBeenCalled();
     fireEvent.click(card);
     expect(copyText).toHaveBeenCalledWith('24px');
+  });
+
+  it('disables W and H for display: contents, which has no box', () => {
+    renderIt({ layout: { ...block, display: 'contents', label: 'contents' } });
+    expect((screen.getByLabelText('width') as HTMLInputElement).disabled).toBe(true);
   });
 
   it('Reset clears spacing only and shows the CSS preview', () => {
