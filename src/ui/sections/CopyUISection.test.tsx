@@ -48,7 +48,7 @@ describe('CopyUISection', () => {
   it('asks the user to move the pointer off a hovered element, then captures', async () => {
     vi.mocked(runCapture).mockResolvedValue({ ok: true, capture: sampleCapture() });
     let hovered = true;
-    card.matches = (selector: string) => selector === ':hover' && hovered;
+    vi.spyOn(card, 'matches').mockImplementation((selector: string) => selector === ':hover' && hovered);
     render(<CopyUISection selected={card} host={host} editVersion={0} delayMs={0} defaultOpen />);
     await tick();
     expect(screen.getByText('Move the pointer off the element to capture.')).toBeTruthy();
