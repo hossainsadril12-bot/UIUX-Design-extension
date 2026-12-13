@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { collectStyleRules, walkRules } from './css-rules';
+import { collectStyleRules, findBlockedSheets, walkRules } from './css-rules';
 
 // A sheet like one served from another origin: reading cssRules throws.
 function crossOriginSheet(): CSSStyleSheet {
@@ -43,5 +43,36 @@ describe('cross-origin stylesheets', () => {
 
     expect(() => walkRules(doc, (rule) => seen.push(rule))).not.toThrow();
     expect(seen).toEqual([ok]);
+  });
+});
+
+describe('findBlockedSheets', () => {
+  const blocked = (href: string | null) =>
+    ({
+      disabled: false,
+      media: undefined,
+      href,
+      get cssRules(): CSSRuleList {
+        throw new DOMException('Blocked', 'SecurityError');
+      },
+    }) as unknown as CSSStyleSheet;
+
+  it('lists sheets whose rules cannot be read, by href, once each, in order', () => {
+    const doc = docWith([
+      blocked('https://cdn.example.com/a.css'),
+      readableSheet([]),
+      blocked('https://cdn.example.com/a.css'),
+      blocked('https://fonts.googleapis.com/css2?family=Inter'),
+      blocked(null),
+    ]);
+    expect(findBlockedSheets(doc)).toEqual([
+      'https://cdn.example.com/a.css',
+      'https://fonts.googleapis.com/css2?family=Inter',
+      'inline stylesheet',
+    ]);
+  });
+
+  it('is empty when every sheet is readable', () => {
+    expect(findBlockedSheets(docWith([readableSheet([])]))).toEqual([]);
   });
 });

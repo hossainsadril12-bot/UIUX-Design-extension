@@ -2,7 +2,11 @@ const STYLE_RULE = 1;
 const IMPORT_RULE = 3;
 const MEDIA_RULE = 4;
 
-export function walkRules(doc: Document, visit: (rule: CSSRule) => void): void {
+export function walkRules(
+  doc: Document,
+  visit: (rule: CSSRule) => void,
+  onBlocked?: (sheet: CSSStyleSheet) => void,
+): void {
   const view = doc.defaultView;
   const mediaMatches = (mediaText: string) =>
     !mediaText || !view || view.matchMedia(mediaText).matches;
@@ -14,7 +18,8 @@ export function walkRules(doc: Document, visit: (rule: CSSRule) => void): void {
     try {
       rules = sheet.cssRules;
     } catch {
-      return; // cross-origin stylesheet
+      onBlocked?.(sheet); // cross-origin stylesheet
+      return;
     }
     walk(rules);
   };
@@ -45,4 +50,15 @@ export function collectStyleRules(doc: Document): CSSStyleRule[] {
     if (rule.type === STYLE_RULE) out.push(rule as CSSStyleRule);
   });
   return out;
+}
+
+/** Stylesheets whose rules cannot be read (cross-origin), by href, once each, in document order. */
+export function findBlockedSheets(doc: Document): string[] {
+  const hrefs = new Set<string>();
+  walkRules(
+    doc,
+    () => {},
+    (sheet) => hrefs.add(sheet.href ?? 'inline stylesheet'),
+  );
+  return Array.from(hrefs);
 }
