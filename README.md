@@ -75,6 +75,19 @@ Select an element. In the Typography section, edit Size, Weight, Line height and
 
 The manual QA page for this phase is `test-pages/live-edit.html`.
 
+## Copy UI (Phase 5)
+
+The **Copy UI** section turns part of a page into a prompt for an AI, or into code, with exact values. It starts collapsed: press **Show** in its header to open it. Nothing is captured while it is closed.
+
+- Scope: **Selected element** captures the locked element and everything inside it (use `↑` / `↓` to pick the whole component or section). **Whole page** captures the page split into its sections (sticky and fixed elements are their own sections). The section shows the element count (and the section count for a whole page).
+- Prompt tab: pick the target (HTML + CSS, React + Tailwind, React + CSS modules), then **Copy prompt** or **Download .md**. The prompt has the goal and target rules, overview, design tokens (every colour in HEX and OKLCH with its CSS variable), fonts with Google Fonts links, structure with sizes and positions, styles, hover/focus/active states, assets (SVG markup, image URLs) and a fidelity checklist. A whole-page prompt has one part per section.
+- Code tab: **HTML + CSS** (Copy HTML, Copy CSS, Download .html as one file with a `<style>` block and font links) or **React + CSS modules** (Copy JSX, Copy CSS module, Download .jsx, Download .module.css). Elements with identical styles share one class (`c1`, `c2`, …).
+- Each copy or download shows what it was and its size in characters. The chosen target and format are remembered.
+- Limit: 5,000 elements per element capture (and per whole-page section; larger sections are split). Over the limit the actions are disabled: select a smaller part.
+- Downloads are made in the browser from a Blob; nothing is sent anywhere. Captured page content is only turned into text, never run.
+
+The manual QA page for this phase is `test-pages/component-prompt.html` (`http://localhost:4321/component-prompt`). It loads Inter from Google Fonts, which is also its unreadable cross-origin stylesheet.
+
 ## Manual QA checklist
 
 Run each item on the test page in Chrome (`npm run dev`) and again in Firefox (`npm run dev:firefox`). In Firefox, grant all-sites access first. Record pass or fail per browser.
@@ -142,6 +155,22 @@ Run each item on the test page in Chrome (`npm run dev`) and again in Firefox (`
 - [ ] 51. Copy styles on "Get started" pastes a `.btn { … }` rule with `padding: 12px 20px;` and `border-radius: 12px;`. Switch to RGB and copy again: colours are `rgb(…)`. Select another element: the button reads "Copy styles" again.
 - [ ] 52. With the mouse on the panel the overlay is hidden; moving back over the page shows it again. Reloading the extension, then using the old tab, shows no "Extension context invalidated" error.
 - [ ] 53. Repeat 48–51 in Firefox.
+- [ ] 54. On `test-pages/component-prompt.html`, open Copy UI with its "Show" button (it starts collapsed), click "Starter plan" and press `↑` until the breadcrumb shows `article.card`. Copy UI says "16 elements" (shapes inside SVG icons count too). While the pointer is still over the element, Copy UI first says "Move the pointer off the element to capture."; move the pointer away and the capture runs.
+- [ ] 55. Prompt tab, target HTML + CSS, Copy prompt: the confirmation reads "Copied prompt · N characters" with the same N as "Prompt size". The pasted prompt has the sections "1. Goal" to "9. Fidelity checklist and limits".
+- [ ] 56. In the prompt, Design tokens lists `#1d4ed8` with `--brand`, `#111827` with `--ink` and `#4b5563` with `--muted`, and `#ffffff`; Fonts lists Inter with a Google Fonts link.
+- [ ] 57. In the prompt, the three `<li>` in Structure have the same class; Styles has a `::before` rule with `content: "★ Popular"`; States has `:hover`, `:focus-visible` and `:active` rules for the button's class.
+- [ ] 58. The fidelity section lists the `fonts.googleapis.com` stylesheet as unreadable.
+- [ ] 59. Switch the target to React + Tailwind and copy again: the Goal asks for exact arbitrary values such as `p-[13px]`. Close and reopen the panel: Copy UI is collapsed again, so press "Show" before checking that the target is still React + Tailwind.
+- [ ] 60. Code tab, HTML + CSS: Copy HTML and Copy CSS paste the markup and rules. Download .html saves `article-component.html`. Open it at the same window width: it looks like the card (badge, image, ticks, button colour on hover; the chart is an empty box of the same size).
+- [ ] 61. Code format React + CSS modules: Download .jsx saves `Component.jsx` and Download .module.css saves `Component.module.css`; the JSX starts with `import styles from './Component.module.css';`. After reopening the panel, Copy UI is collapsed again, so press "Show" and open the Code tab before checking that the format is remembered.
+- [ ] 62. Select the "Big grid" block (the light blue cells, then `↑` until the breadcrumb shows `div.big-grid`): the warning "Over 5,000 elements…" shows and every Copy UI action is disabled. Press `↓`: one part shows "1,751 elements" and the actions work.
+- [ ] 63. Click Whole page: the status shows the element count and "8 sections". Copy prompt: the Page overview lists Header, Copy any UI, Main, Questions, Big grid part 1, Big grid part 2, Big grid part 3, Footer in that order, and Design tokens appears once.
+- [ ] 64. Whole page, Code tab, React + CSS modules, Copy JSX: one component per section (`Header`, `CopyAnyUI`, `Main`, …) and `export default function Page()` rendering them in order.
+- [ ] 65. Select the card again, change its padding in Layout, wait a moment and copy the prompt: Styles shows the new padding.
+- [ ] 66. In the whole-page prompt, the Questions section contains the `pl-badge` with the text "New" (open shadow root and slot).
+- [ ] 67. Repeat 54–56 in the light theme: the scope buttons, tabs, dropdowns and confirmation are readable.
+- [ ] 68. On a page where capture fails (for example a site with a strict Content-Security-Policy), open Copy UI and select an element: the section shows "Could not capture this page." within about 2 seconds, never an endless "Capturing…". Hide the section and nothing is captured again until it is shown.
+- [ ] 69. Repeat 54–63 in Firefox (each download saves the named file).
 
 ## Known limits
 
@@ -156,3 +185,5 @@ Run each item on the test page in Chrome (`npm run dev`) and again in Firefox (`
 - Chrome asks for local font permission once per site, not once for the extension.
 - Same-style edits do not reach elements the site adds later (for example with infinite scroll).
 - The drawer's eyedropper uses the EyeDropper in Chrome. In Firefox it uses the same screenshot pick as the Pixel picker: click the eyedropper, then click the page.
+- Copy UI: hover, focus and active states come only from readable stylesheets of the page itself (not cross-origin sheets, which are listed in the prompt, and not styles inside shadow roots). Media queries, JavaScript behaviour, closed shadow roots and iframe content are not captured. Canvas, video and iframe become placeholders of the same size. Images are referenced by URL, not embedded. The capture is for the current window width.
+- Copy UI: width and height are kept only for the captured root (width), images, SVG, empty boxes and sizes set by readable CSS; other elements size to their content, as on the page.

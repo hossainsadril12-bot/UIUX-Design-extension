@@ -1,6 +1,6 @@
 # Phase 5: Component prompt and code copy — design
 
-> Status: design approved by the owner on 2026-12-10 (framing session). Spec awaiting owner review.
+> Status: design approved by the owner on 2026-12-10 (framing session). Spec approved as written by the owner on 2026-12-13; built in one branch (not split).
 > Prerequisite: Phase 4a final-review fixes are done and merged. Phase 5 starts on branch `feat/phase-5-component-prompt`.
 
 ## Goal
