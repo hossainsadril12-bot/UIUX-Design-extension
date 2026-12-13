@@ -107,4 +107,72 @@ describe('useCapture', () => {
     await act(() => vi.advanceTimersByTimeAsync(0));
     expect(runCapture).toHaveBeenCalledTimes(2);
   });
+  describe('a capture that is no longer wanted', () => {
+    const elementProps: Props = { scope: 'element', selected: a, editVersion: 0, pageRequest: 0 };
+    const start = async () => {
+      const pending = deferred<CaptureResult>();
+      vi.mocked(runCapture).mockReturnValueOnce(pending.promise);
+      const view = renderCapture({ ...elementProps, selected: a }, 0);
+      await act(() => vi.advanceTimersByTimeAsync(0));
+      expect(runCapture).toHaveBeenCalledTimes(1);
+      return { pending, ...view };
+    };
+
+    it('is never shown when its inputs are cleared and it resolves', async () => {
+      const { pending, result, rerender } = await start();
+      rerender({ ...elementProps, selected: null });
+      await act(async () => pending.resolve({ ok: true, capture: sampleCapture() }));
+      expect(result.current).toEqual({ status: 'idle' });
+    });
+
+    it('is never shown as an error when its inputs are cleared and it rejects', async () => {
+      const { pending, result, rerender } = await start();
+      rerender({ ...elementProps, selected: null });
+      await act(async () => pending.reject(new Error('boom')));
+      expect(result.current).toEqual({ status: 'idle' });
+    });
+
+    it('does not update state after unmount', async () => {
+      const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
+      const { pending, result, unmount } = await start();
+      unmount();
+      await act(async () => pending.resolve({ ok: true, capture: sampleCapture() }));
+      expect(result.current).toEqual({ status: 'working' });
+      expect(spy).not.toHaveBeenCalled();
+      spy.mockRestore();
+    });
+
+    it('does not show the old capture error once the selection changed', async () => {
+      const second = deferred<CaptureResult>();
+      const { pending, result, rerender } = await start();
+      vi.mocked(runCapture).mockReturnValueOnce(second.promise);
+      rerender({ ...elementProps, selected: b });
+      await act(() => vi.advanceTimersByTimeAsync(0));
+      await act(async () => pending.reject(new Error('boom')));
+      expect(result.current).toEqual({ status: 'working' });
+      const latest = sampleCapture();
+      await act(async () => second.resolve({ ok: true, capture: latest }));
+      expect(result.current).toEqual({ status: 'done', capture: latest });
+    });
+  });
+
+  it('never returns a finished result for inputs other than the ones that produced it', async () => {
+    vi.mocked(runCapture).mockResolvedValue({ ok: true, capture: sampleCapture() });
+    const seen: Array<{ el: Element | null; status: string }> = [];
+    const { rerender } = renderHook(
+      (p: Props) => {
+        const state = useCapture(p.scope, p.selected, host, p.editVersion, p.pageRequest, 0);
+        seen.push({ el: p.selected, status: state.status });
+        return state;
+      },
+      { initialProps: { scope: 'element', selected: a, editVersion: 0, pageRequest: 0 } as Props },
+    );
+    await act(() => vi.advanceTimersByTimeAsync(0));
+    expect(seen.at(-1)).toEqual({ el: a, status: 'done' });
+    vi.mocked(runCapture).mockReturnValue(new Promise(() => {}));
+    rerender({ scope: 'element', selected: b, editVersion: 0, pageRequest: 0 });
+    rerender({ scope: 'element', selected: null, editVersion: 0, pageRequest: 0 });
+    expect(seen.filter((s) => s.el === b).map((s) => s.status)).not.toContain('done');
+    expect(seen.filter((s) => s.el === null).map((s) => s.status)).not.toContain('done');
+  });
 });

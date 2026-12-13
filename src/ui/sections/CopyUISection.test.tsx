@@ -5,6 +5,7 @@ vi.mock('../../lib/trust', () => ({ isTrusted: vi.fn(() => true) }));
 vi.mock('../../lib/capture/run', () => ({ runCapture: vi.fn() }));
 
 import { runCapture } from '../../lib/capture/run';
+import type { CaptureResult } from '../../lib/capture/types';
 import { sampleCapture, samplePageCapture } from '../../lib/capture/test-fixtures';
 import { isTrusted } from '../../lib/trust';
 import { CopyUISection } from './CopyUISection';
@@ -23,6 +24,19 @@ beforeEach(() => {
 afterEach(() => {
   document.body.innerHTML = '';
 });
+
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  let reject!: (error: unknown) => void;
+  const promise = new Promise<T>((res, rej) => {
+    resolve = res;
+    reject = rej;
+  });
+  return { promise, resolve, reject };
+}
+
+// Lets the 0 ms capture timer fire.
+const tick = () => act(() => new Promise<void>((r) => setTimeout(r, 5)));
 
 const scopeButton = (name: string) => screen.getByRole('button', { name });
 
@@ -110,5 +124,83 @@ describe('CopyUISection', () => {
     expect(await screen.findByText('5 elements · 2 sections')).toBeTruthy();
     fireEvent.click(scopeButton('Selected element'));
     expect(await screen.findByText('10 elements')).toBeTruthy();
+  });
+  it('never shows a capture that finishes after the section was closed', async () => {
+    const pending = deferred<CaptureResult>();
+    vi.mocked(runCapture).mockReturnValueOnce(pending.promise).mockReturnValue(new Promise(() => {}));
+    render(<CopyUISection selected={card} host={host} editVersion={0} delayMs={0} defaultOpen />);
+    await tick();
+    expect(runCapture).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole('button', { name: 'Hide' }));
+    await act(async () => pending.resolve({ ok: true, capture: sampleCapture() }));
+    fireEvent.click(screen.getByRole('button', { name: 'Show' }));
+    expect(screen.queryByText('10 elements')).toBeNull();
+    expect(screen.getByText('Capturing…')).toBeTruthy();
+  });
+
+  it('never shows an error from a capture that failed after the section was closed', async () => {
+    const pending = deferred<CaptureResult>();
+    vi.mocked(runCapture).mockReturnValueOnce(pending.promise).mockReturnValue(new Promise(() => {}));
+    render(<CopyUISection selected={card} host={host} editVersion={0} delayMs={0} defaultOpen />);
+    await tick();
+    expect(runCapture).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole('button', { name: 'Hide' }));
+    await act(async () => pending.reject(new Error('boom')));
+    fireEvent.click(screen.getByRole('button', { name: 'Show' }));
+    expect(screen.queryByText('Could not capture this page.')).toBeNull();
+    expect(screen.getByText('Capturing…')).toBeTruthy();
+  });
+
+  it('does not update after it unmounts mid-capture', async () => {
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const pending = deferred<CaptureResult>();
+    vi.mocked(runCapture).mockReturnValueOnce(pending.promise);
+    const { unmount } = render(<CopyUISection selected={card} host={host} editVersion={0} delayMs={0} defaultOpen />);
+    await tick();
+    expect(runCapture).toHaveBeenCalledTimes(1);
+    unmount();
+    await act(async () => pending.resolve({ ok: true, capture: sampleCapture() }));
+    expect(spy).not.toHaveBeenCalled();
+    spy.mockRestore();
+  });
+
+  it('shows the new selection result, not an error from the old capture', async () => {
+    const first = deferred<CaptureResult>();
+    vi.mocked(runCapture).mockReturnValueOnce(first.promise).mockResolvedValueOnce({ ok: true, capture: sampleCapture() });
+    const { rerender } = render(<CopyUISection selected={card} host={host} editVersion={0} delayMs={0} defaultOpen />);
+    await tick();
+    expect(runCapture).toHaveBeenCalledTimes(1);
+    rerender(<CopyUISection selected={host} host={host} editVersion={0} delayMs={0} defaultOpen />);
+    expect(await screen.findByText('10 elements')).toBeTruthy();
+    await act(async () => first.reject(new Error('boom')));
+    expect(screen.queryByText('Could not capture this page.')).toBeNull();
+    expect(screen.getByText('10 elements')).toBeTruthy();
+  });
+
+  it('ignores an untrusted click on Selected element', async () => {
+    render(<CopyUISection selected={null} host={host} editVersion={0} delayMs={0} defaultOpen />);
+    vi.mocked(runCapture).mockResolvedValue({ ok: true, capture: samplePageCapture() });
+    fireEvent.click(scopeButton('Whole page'));
+    expect(await screen.findByText('5 elements · 2 sections')).toBeTruthy();
+    vi.mocked(isTrusted).mockReturnValue(false);
+    fireEvent.click(scopeButton('Selected element'));
+    await act(async () => {});
+    expect(scopeButton('Whole page').getAttribute('aria-pressed')).toBe('true');
+    expect(scopeButton('Selected element').getAttribute('aria-pressed')).toBe('false');
+  });
+
+  it('does not capture the page by itself when reopened', async () => {
+    vi.mocked(runCapture).mockResolvedValue({ ok: true, capture: samplePageCapture() });
+    render(<CopyUISection selected={null} host={host} editVersion={0} delayMs={0} defaultOpen />);
+    fireEvent.click(scopeButton('Whole page'));
+    expect(await screen.findByText('5 elements · 2 sections')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Hide' }));
+    vi.mocked(runCapture).mockClear();
+    fireEvent.click(screen.getByRole('button', { name: 'Show' }));
+    await tick();
+    expect(runCapture).not.toHaveBeenCalled();
+    expect(screen.queryByText('5 elements · 2 sections')).toBeNull();
+    fireEvent.click(scopeButton('Whole page'));
+    expect(await screen.findByText('5 elements · 2 sections')).toBeTruthy();
   });
 });

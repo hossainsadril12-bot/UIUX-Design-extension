@@ -24,32 +24,39 @@ export function useCapture(
   pageRequest: number,
   delayMs = 300,
 ): CaptureState {
-  const [state, setState] = useState<CaptureState>({ status: 'idle' });
   // Only the inputs of the current scope can start a capture.
   const element = scope === 'element' ? selected : null;
   const version = scope === 'element' ? editVersion : 0;
   const request = scope === 'page' ? pageRequest : 0;
+  // The state is stored with the inputs that produced it, so a result is never returned for others.
+  const [stored, setStored] = useState<{ key: unknown[]; value: CaptureState }>({ key: [], value: { status: 'idle' } });
+  const key = [scope, element, version, request, host, delayMs];
+  const hasTarget = (scope === 'element' && element !== null) || (scope === 'page' && request > 0);
+  const matches = stored.key.length === key.length && stored.key.every((k, i) => Object.is(k, key[i]));
+  const state: CaptureState = matches ? stored.value : hasTarget ? { status: 'working' } : { status: 'idle' };
 
   useEffect(() => {
+    const inputs = [scope, element, version, request, host, delayMs];
+    const put = (value: CaptureState) => setStored({ key: inputs, value });
     let target: CaptureTarget | null = null;
     if (scope === 'element' && element) target = { scope: 'element', element };
     if (scope === 'page' && request > 0) target = { scope: 'page', doc: host.ownerDocument };
     if (!target) {
-      setState({ status: 'idle' });
+      put({ status: 'idle' });
       return;
     }
     const chosen = target;
     let live = true;
-    setState({ status: 'working' });
+    put({ status: 'working' });
     const timer = setTimeout(
       () => {
         runCapture(chosen, host).then(
           (result) => {
             if (!live) return;
-            setState(result.ok ? { status: 'done', capture: result.capture } : { status: 'too-large', count: result.count });
+            put(result.ok ? { status: 'done', capture: result.capture } : { status: 'too-large', count: result.count });
           },
           () => {
-            if (live) setState({ status: 'error' });
+            if (live) put({ status: 'error' });
           },
         );
       },

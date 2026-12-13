@@ -66,7 +66,10 @@ export function CopyUISection({ selected, host, editVersion, delayMs, defaultOpe
   const state = useCapture(scope, open ? selected : null, host, editVersion, open ? pageRequest : 0, delayMs);
 
   const toggle = (e: MouseEvent) => {
-    if (isTrusted(e.nativeEvent)) setOpen((v) => !v);
+    if (!isTrusted(e.nativeEvent)) return;
+    // Closing forgets a page request, so reopening captures nothing until "Whole page" is clicked again.
+    if (open) setPageRequest(0);
+    setOpen(!open);
   };
   const toggleButton = (
     <button
@@ -92,17 +95,17 @@ export function CopyUISection({ selected, host, editVersion, delayMs, defaultOpe
   return (
     <Section title="Copy UI" action={toggleButton}>
       {open && (
-      <>
-      <div role="group" aria-label="Capture scope" className="mb-2 flex gap-1 rounded-md bg-neutral-100 p-0.5 dark:bg-neutral-800">
-        <ScopeButton pressed={scope === 'element'} onClick={chooseElement}>
-          Selected element
-        </ScopeButton>
-        <ScopeButton pressed={scope === 'page'} onClick={choosePage}>
-          Whole page
-        </ScopeButton>
-      </div>
-      {statusLine(state)}
-      </>
+        <>
+          <div role="group" aria-label="Capture scope" className="mb-2 flex gap-1 rounded-md bg-neutral-100 p-0.5 dark:bg-neutral-800">
+            <ScopeButton pressed={scope === 'element'} onClick={chooseElement}>
+              Selected element
+            </ScopeButton>
+            <ScopeButton pressed={scope === 'page'} onClick={choosePage}>
+              Whole page
+            </ScopeButton>
+          </div>
+          {statusLine(state)}
+        </>
       )}
     </Section>
   );
