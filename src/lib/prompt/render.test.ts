@@ -185,6 +185,22 @@ describe('untrusted text in prose', () => {
     expect(prompt).toContain('alt "a \\"q\\" ## injected"');
   });
 
+  it('writes no raw HTML in prose: section name, alt, image and font text', () => {
+    const capture = samplePageCapture();
+    const tag = '<img src=x onerror=alert(1)>';
+    capture.parts[0]!.name = `Hero ${tag}`;
+    const img = capture.parts[0]!.root.children.flatMap((c) => (c.type === 'element' && c.node.image ? [c.node] : []))[0];
+    if (img?.image) {
+      img.image.src = `https://x.test/${tag}.png`;
+      img.attrs = img.attrs.map(([n, v]) => (n === 'alt' ? [n, tag] : [n, v]));
+    }
+    capture.tokens.fonts[0]!.family = tag;
+    const prompt = renderPrompt(capture, 'html-css');
+    const prose = prompt.replace(/(`{3,})[\s\S]*?\1/g, '');
+    expect(prose).not.toMatch(/<img/i);
+    expect(prose).toContain('Hero &lt;img src=x onerror=alert(1)&gt;');
+  });
+
   it('keeps font family, blocked sheet and background url on one line', () => {
     const capture = sampleCapture();
     capture.tokens.fonts[0]!.family = 'Evil\n## f1';

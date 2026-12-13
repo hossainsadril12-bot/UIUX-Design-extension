@@ -7,7 +7,9 @@ import { PROMPT_TARGET_LABELS, type PromptTarget } from './targets';
 export const formatNumber = (n: number): string => n.toLocaleString('en-US');
 export const formatSize = (width: number, height: number): string => `${formatNumber(width)} × ${formatNumber(height)} px`;
 /** Untrusted text on one line: every whitespace run (newlines included) becomes one space. */
-export const inline = (text: string): string => text.replace(/\s+/g, ' ').trim();
+/** One line of prose: whitespace collapsed and angle brackets escaped so page text cannot add markup. */
+export const inline = (text: string): string =>
+  text.replace(/\s+/g, ' ').trim().replace(/</g, '&lt;').replace(/>/g, '&gt;');
 const cell = (text: string) => inline(text).replace(/\|/g, '\\|');
 const list = (values: readonly string[]) => (values.length === 0 ? 'None.' : values.map((v) => `\`${v}\``).join(', '));
 
@@ -179,7 +181,7 @@ export function assetsBlock(part: CapturePart, heading: string): string {
       const alt = node.attrs.find(([name]) => name === 'alt')?.[1];
       const where = node.className ? ` (\`.${node.className}\`)` : '';
       lines.push(
-        `- ${image.src}: natural ${formatSize(image.naturalWidth, image.naturalHeight)}, shown at ${formatSize(image.width, image.height)}${where}${alt ? `, alt "${inline(alt).replace(/"/g, '\\"')}"` : ''}`,
+        `- ${inline(image.src)}: natural ${formatSize(image.naturalWidth, image.naturalHeight)}, shown at ${formatSize(image.width, image.height)}${where}${alt ? `, alt "${inline(alt).replace(/"/g, '\\"')}"` : ''}`,
       );
     }
     lines.push('');
