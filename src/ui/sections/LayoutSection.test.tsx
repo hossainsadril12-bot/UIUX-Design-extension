@@ -2,8 +2,10 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('../../lib/clipboard', () => ({ copyText: vi.fn(() => Promise.resolve(true)) }));
+vi.mock('../../lib/trust', () => ({ isTrusted: vi.fn(() => true) }));
 
 import { copyText } from '../../lib/clipboard';
+import { isTrusted } from '../../lib/trust';
 import { createEditStore, type EditStore } from '../../lib/style-edit';
 import type { BoxModel, LayoutInfo } from '../../lib/types';
 import { LayoutSection } from './LayoutSection';
@@ -161,8 +163,16 @@ describe('LayoutSection', () => {
     expect(screen.getByText('↓ none')).toBeTruthy();
     expect(screen.getByText('→ none')).toBeTruthy();
     expect(screen.getByText('← none')).toBeTruthy();
+    vi.mocked(isTrusted).mockReturnValueOnce(false);
+    fireEvent.click(card);
+    expect(copyText).not.toHaveBeenCalled();
     fireEvent.click(card);
     expect(copyText).toHaveBeenCalledWith('24px');
+  });
+
+  it('disables W and H for display: contents, which has no box', () => {
+    renderIt({ layout: { ...block, display: 'contents', label: 'contents' } });
+    expect((screen.getByLabelText('width') as HTMLInputElement).disabled).toBe(true);
   });
 
   it('Reset clears spacing only and shows the CSS preview', () => {

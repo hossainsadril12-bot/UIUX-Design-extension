@@ -678,6 +678,17 @@ describe('edit drawer and Before/After', () => {
     expect(sizeLabel()).toBeTruthy();
   });
 
+  it('shows the overlay again when Before disables the focused field', async () => {
+    await renderSelected();
+    const sizeLabel = () => screen.queryByText(/^\S+ × \S+$/);
+    const panel = screen.getByTestId('panel-area');
+    fireEvent.mouseOver(panel);
+    fireEvent.focus(screen.getByLabelText('margin top'));
+    fireEvent.click(screen.getByRole('button', { name: 'Before' }));
+    fireEvent.mouseOut(panel);
+    expect(sizeLabel()).toBeTruthy();
+  });
+
   it('ignores untrusted pointer events over the panel', async () => {
     await renderSelected();
     const sizeLabel = () => screen.queryByText(/^\S+ × \S+$/);

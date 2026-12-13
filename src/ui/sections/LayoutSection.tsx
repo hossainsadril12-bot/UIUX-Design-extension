@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { copyText } from '../../lib/clipboard';
+import { isTrusted } from '../../lib/trust';
 import { SIDE_ORDER, type Side, type SiblingGap } from '../../lib/measure';
 import { buildCss, RADIUS_PROPS, SPACING_PROPS, type EditStore, type SpacingProp } from '../../lib/style-edit';
 import type { BoxModel, LayoutInfo } from '../../lib/types';
@@ -68,6 +69,8 @@ export function LayoutSection({ element, box, layout, rootFontSize, gaps, edits,
   const extraY = contentBox ? padding.top + padding.bottom + border.top + border.bottom : 0;
   // Non-replaced inline elements ignore width/height; images, media and form controls do not.
   const inline = layout.display === 'inline' && !REPLACED.has(element.tagName.toUpperCase());
+  // display: contents has no box of its own, so width/height do nothing.
+  const noSize = inline || layout.display === 'contents';
   const sizeField = (property: 'width' | 'height', label: string, value: number, extra: number) => (
     <SpacingField
       key={property}
@@ -78,7 +81,7 @@ export function LayoutSection({ element, box, layout, rootFontSize, gaps, edits,
       rootFontSize={rootFontSize}
       prefix={label}
       onCommit={(px) => edits.apply(element, property, `${formatNumber(Math.max(0, px - extra))}px`)}
-      disabled={disabled || inline}
+      disabled={disabled || noSize}
     />
   );
   const spacingChanges = Object.fromEntries(
@@ -97,7 +100,7 @@ export function LayoutSection({ element, box, layout, rootFontSize, gaps, edits,
       </div>
 
       <div className="mb-4">
-        <Label>{inline ? 'Size (inline elements ignore width and height)' : 'Size'}</Label>
+        <Label>{noSize ? `Size (${layout.display} elements ignore width and height)` : 'Size'}</Label>
         <div className="flex gap-1.5">
           {sizeField('width', 'W', box.width, extraX)}
           {sizeField('height', 'H', box.height, extraY)}
@@ -179,7 +182,9 @@ export function LayoutSection({ element, box, layout, rootFontSize, gaps, edits,
                 key={side}
                 type="button"
                 title={`${pxToRem(g.gap, rootFontSize)} · click to copy`}
-                onClick={() => void copyText(formatPx(g.gap))}
+                onClick={(e) => {
+                  if (isTrusted(e.nativeEvent)) void copyText(formatPx(g.gap));
+                }}
                 className="flex h-11 flex-col justify-center rounded-md border border-neutral-200 bg-white px-2.5 text-left dark:border-neutral-700 dark:bg-neutral-950"
               >
                 <span className="truncate text-[11px] text-neutral-500">{`${ARROW[side]} ${g.label}`}</span>

@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import { copyText } from '../lib/clipboard';
+import { isTrusted } from '../lib/trust';
 import { buildCss, type EditStore } from '../lib/style-edit';
 import { EditsList } from './EditsList';
 
@@ -22,7 +23,9 @@ export function PanelFooter({ edits, selected, locked }: { edits: EditStore; sel
       <button
         type="button"
         disabled={!css}
-        onClick={() => void copyText(css)}
+        onClick={(e) => {
+          if (isTrusted(e.nativeEvent)) void copyText(css);
+        }}
         className="h-9 flex-[1.2] rounded-md bg-neutral-900 font-medium text-white disabled:opacity-40 dark:bg-neutral-100 dark:text-neutral-900"
       >
         Copy CSS

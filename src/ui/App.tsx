@@ -98,6 +98,8 @@ export function App({ host, edits, onClose }: AppProps) {
 
   useEffect(() => {
     edits.setSuspended(before);
+    // Before disables the panel fields, and a disabled field may never fire blur.
+    if (before) setFieldFocused(false);
   }, [edits, before]);
 
   useEffect(() => {
