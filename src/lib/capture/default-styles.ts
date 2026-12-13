@@ -10,6 +10,8 @@ const FRAME_DOC = '<!DOCTYPE html><html><head></head><body></body></html>';
 export interface DefaultFrame {
   /** Adds an element of this tag to the unstyled frame and returns its (live) computed style. */
   styleFor(tag: string, svg: boolean): StyleLike;
+  /** The frame element itself, so a capture can leave it out. */
+  readonly element: Element;
   dispose(): void;
 }
 
@@ -64,6 +66,7 @@ export function openDefaultFrame(doc: Document, timeoutMs = 2000): Promise<Defau
       finish();
       const body = frameDoc.body;
       resolve({
+        element: iframe,
         styleFor(tag, svg) {
           let el: Element;
           if (svg) {

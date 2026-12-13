@@ -42,23 +42,28 @@ export interface CaptureSession {
 /** Real deps for one capture. Opens the default-style frame; call dispose() when done. */
 export async function openCaptureSession(doc: Document, host: Element | null): Promise<CaptureSession> {
   const frame = await openDefaultFrame(doc);
-  const view = doc.defaultView ?? window;
-  const rules = collectStyleRules(doc);
-  const fontInputs = collectFontInputs(doc);
-  const isFontAvailable = createFontAvailability(doc);
-  const deps: CaptureDeps = {
-    getStyle: (el, pseudo) => view.getComputedStyle(el, pseudo ?? null),
-    getRect: (el) => el.getBoundingClientRect(),
-    defaults: createDefaultStyles(frame),
-    stateRules: collectStateRules(rules),
-    hasDeclaredSize: createDeclaredSize(rules),
-    isExcluded: (el) => host !== null && (el === host || host.contains(el)),
-    variableFor: (el, property) => findColorVariable(el, property, rules),
-    fontSource: (family) => sourceLabel(findFontSource(family, fontInputs).kind),
-    renderedFamily: (stack) => detectRenderedFont(parseFontFamilyList(stack), isFontAvailable).rendered,
-    baseUrl: doc.baseURI,
-    blockedSheets: findBlockedSheets(doc),
-    meta: readMeta(doc),
-  };
-  return { deps, dispose: () => frame.dispose() };
+  try {
+    const view = doc.defaultView ?? window;
+    const rules = collectStyleRules(doc);
+    const fontInputs = collectFontInputs(doc);
+    const isFontAvailable = createFontAvailability(doc);
+    const deps: CaptureDeps = {
+      getStyle: (el, pseudo) => view.getComputedStyle(el, pseudo ?? null),
+      getRect: (el) => el.getBoundingClientRect(),
+      defaults: createDefaultStyles(frame),
+      stateRules: collectStateRules(rules),
+      hasDeclaredSize: createDeclaredSize(rules),
+      isExcluded: (el) => el === frame.element || (host !== null && (el === host || host.contains(el))),
+      variableFor: (el, property) => findColorVariable(el, property, rules),
+      fontSource: (family) => sourceLabel(findFontSource(family, fontInputs).kind),
+      renderedFamily: (stack) => detectRenderedFont(parseFontFamilyList(stack), isFontAvailable).rendered,
+      baseUrl: doc.baseURI,
+      blockedSheets: findBlockedSheets(doc),
+      meta: readMeta(doc),
+    };
+    return { deps, dispose: () => frame.dispose() };
+  } catch (error) {
+    frame.dispose();
+    throw error;
+  }
 }

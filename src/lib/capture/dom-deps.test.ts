@@ -53,4 +53,25 @@ describe('openCaptureSession', () => {
     session.dispose();
     expect(frames()).toHaveLength(0);
   });
+
+  it('removes the frame when setup fails after it opened', async () => {
+    Object.defineProperty(document, 'fonts', {
+      value: {
+        forEach: () => {
+          throw new Error('fonts unavailable');
+        },
+      },
+      configurable: true,
+    });
+    await expect(openCaptureSession(document, null)).rejects.toThrow('fonts unavailable');
+    expect(frames()).toHaveLength(0);
+  });
+
+  it('never captures the default-style frame, so selecting <html> skips it', async () => {
+    const session = await openCaptureSession(document, null);
+    const frame = frames()[0]!;
+    expect(session.deps.isExcluded(frame)).toBe(true);
+    expect(session.deps.isExcluded(document.body)).toBe(false);
+    session.dispose();
+  });
 });
