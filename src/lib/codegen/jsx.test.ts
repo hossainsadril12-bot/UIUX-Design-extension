@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { el, makeNode, sampleCapture, samplePageCapture, txt } from '../capture/test-fixtures';
 import { renderCssModule } from './css-module';
+import type { SvgNode } from '../capture/types';
 import { componentName, jsxAttrName, jsxAttrValue, jsxText, jsxTree, renderJsx } from './jsx';
 
 describe('JSX conversion rules', () => {
@@ -60,6 +61,91 @@ describe('JSX conversion rules', () => {
     const out = jsxTree(hostile);
     expect(out).toBe('<div ok-name="fine" />');
     expect(out).not.toContain('script');
+  });
+});
+
+describe('JSX hardening for SVG editor markup and odd text', () => {
+  const svgRoot = (svg: SvgNode) => makeNode({ tag: 'svg', kind: 'svg', svg });
+
+  it('skips namespaced and malformed SVG tags together with their subtree', () => {
+    const svg: SvgNode = {
+      tag: 'svg',
+      attrs: [],
+      children: [
+        { tag: 'sodipodi:namedview', attrs: [['id', 'base']], children: [] },
+        {
+          tag: 'metadata',
+          attrs: [],
+          children: [
+            {
+              tag: 'rdf:RDF',
+              attrs: [],
+              children: [{ tag: 'cc:Work', attrs: [], children: [{ tag: 'path', attrs: [['d', 'M9 9']], children: [] }] }],
+            },
+          ],
+        },
+        { tag: '1bad', attrs: [], children: [] },
+        { tag: 'g', attrs: [], children: [{ tag: 'inkscape:foo', attrs: [], children: [] }, { tag: 'path', attrs: [['d', 'M0 0']], children: [] }] },
+      ],
+    };
+    const out = jsxTree(svgRoot(svg));
+    expect(out).toBe(
+      ['<svg>', '  <metadata />', '  <g>', '    <path d="M0 0" />', '  </g>', '</svg>'].join('\n'),
+    );
+    expect(out).not.toMatch(/:|1bad|M9/);
+  });
+
+  it('drops attribute names that are not valid JSX names', () => {
+    const out = jsxTree(
+      makeNode({
+        tag: 'div',
+        attrs: [
+          ['data-a.b', '1'],
+          ['data-ns:x', '1'],
+          ['aria-x:y', '1'],
+          ['title', 'ok'],
+        ],
+      }),
+    );
+    expect(out).toBe('<div title="ok" />');
+    const svgOut = jsxTree(svgRoot({ tag: 'path', attrs: [['data-a.b', '1'], ['xlink:href', '#a'], ['d', 'M0']], children: [] }));
+    expect(svgOut).toBe('<path xlinkHref="#a" d="M0" />');
+  });
+
+  it('writes React names for lower-case HTML attributes on SVG', () => {
+    const out = jsxTree(
+      svgRoot({ tag: 'svg', attrs: [['tabindex', '0'], ['crossorigin', 'anonymous'], ['focusable', 'false']], children: [] }),
+    );
+    expect(out).toBe('<svg tabIndex={0} crossOrigin="anonymous" focusable="false" />');
+  });
+
+  it('escapes > alone and } alone in text', () => {
+    expect(jsxText('a > b')).toBe('{"a > b"}');
+    expect(jsxText('end }')).toBe('{"end }"}');
+    expect(jsxText('}')).toBe('{"}"}');
+    expect(jsxText('>')).toBe('{">"}');
+  });
+
+  it('writes a newline in an attribute value as a JS string', () => {
+    expect(jsxAttrValue('a\nb')).toBe('{"a\\nb"}');
+  });
+
+  it('keeps mixed text and element children of SVG text', () => {
+    const out = jsxTree(
+      svgRoot({
+        tag: 'text',
+        attrs: [['x', '1']],
+        children: ['Hello ', { tag: 'tspan', attrs: [['dy', '2']], children: ['there'] }, ' {x}'],
+      }),
+    );
+    expect(out).toBe(['<text x="1">', '  {"Hello "}', '  <tspan dy="2">there</tspan>', '  {" {x}"}', '</text>'].join('\n'));
+  });
+
+  it('never writes style or class in SVG output', () => {
+    const out = renderJsx(sampleCapture());
+    const svgPart = out.slice(out.indexOf('<svg'), out.indexOf('</svg>'));
+    expect(svgPart).not.toMatch(/\bstyle=|\bclass=/);
+    expect(svgPart).not.toMatch(/styles\.c\d+".*className|className="/);
   });
 });
 

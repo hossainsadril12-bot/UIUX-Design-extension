@@ -1,15 +1,17 @@
 // @vitest-environment node
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
-import { afterAll, describe, expect, it } from 'vitest';
-import { sampleCapture, samplePageCapture } from '../capture/test-fixtures';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { makeNode, sampleCapture, samplePageCapture } from '../capture/test-fixtures';
 import { renderCssModule } from './css-module';
 import { renderJsx } from './jsx';
 
 // Inside node_modules so "react" resolves to the repo's own @types/react; outside src so `npm run compile` never sees it.
-const cacheRoot = resolve('node_modules/.cache/pixel-lens-jsx-check');
-mkdirSync(cacheRoot, { recursive: true });
+const repoRoot = fileURLToPath(new URL('../../../', import.meta.url));
+const cacheRoot = join(repoRoot, 'node_modules/.cache/pixel-lens-jsx-check');
+beforeAll(() => mkdirSync(cacheRoot, { recursive: true }));
 const dirs: string[] = [];
 afterAll(() => dirs.forEach((dir) => rmSync(dir, { recursive: true, force: true })));
 
@@ -41,7 +43,7 @@ function typeCheck(jsx: string, css: string): string {
     }),
   );
   try {
-    execFileSync(process.execPath, [resolve('node_modules/typescript/bin/tsc'), '-p', join(dir, 'tsconfig.json')], {
+    execFileSync(process.execPath, [join(repoRoot, 'node_modules/typescript/bin/tsc'), '-p', join(dir, 'tsconfig.json')], {
       encoding: 'utf8',
       stdio: 'pipe',
     });
@@ -60,6 +62,29 @@ describe('generated React code compiles', () => {
 
   it('whole-page capture', () => {
     const capture = samplePageCapture();
+    expect(typeCheck(renderJsx(capture), renderCssModule(capture))).toBe('');
+  }, 60_000);
+
+  it('SVG editor markup and odd attribute names', () => {
+    const capture = sampleCapture();
+    const hostile = makeNode({
+      tag: 'svg',
+      kind: 'svg',
+      className: 'c1',
+      attrs: [['data-a.b', '1']],
+      svg: {
+        tag: 'svg',
+        attrs: [['tabindex', '0'], ['crossorigin', 'anonymous'], ['data-ns:x', '1'], ['xmlns:xlink', 'http://www.w3.org/1999/xlink']],
+        children: [
+          { tag: 'sodipodi:namedview', attrs: [['inkscape:zoom', '2']], children: [] },
+          { tag: 'metadata', attrs: [], children: [{ tag: 'rdf:RDF', attrs: [], children: [{ tag: 'cc:Work', attrs: [], children: [] }] }] },
+          { tag: 'text', attrs: [['x', '1']], children: ['Hi {x} > ', { tag: 'tspan', attrs: [['xlink:href', '#a']], children: ['there'] }] },
+        ],
+      },
+    });
+    const root = capture.parts[0];
+    if (!root) throw new Error('sample capture has no part');
+    root.root = hostile;
     expect(typeCheck(renderJsx(capture), renderCssModule(capture))).toBe('');
   }, 60_000);
 

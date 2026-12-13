@@ -5,6 +5,8 @@ const SVG_SPECIAL: Record<string, string> = {
   'xlink:href': 'xlinkHref',
   'xml:space': 'xmlSpace',
   'xmlns:xlink': 'xmlnsXlink',
+  tabindex: 'tabIndex',
+  crossorigin: 'crossOrigin',
 };
 
 /** The JSX name of an HTML or SVG attribute, or null when JSX has none. */
@@ -44,26 +46,34 @@ export function componentName(name: string, taken: Set<string>): string {
 
 /** Defence in depth, same rule as the HTML writer: only well-formed attribute names are written. */
 const ATTR_NAME = /^[A-Za-z_:][-\w:.]*$/;
+/** What JSX accepts as an attribute name (no ".", no ":"). */
+const JSX_ATTR_NAME = /^[A-Za-z_][\w-]*$/;
+/** What JSX accepts as a tag name. Namespaced editor tags (inkscape:, rdf:) do not match. */
+const JSX_TAG_NAME = /^[A-Za-z][A-Za-z0-9]*$/;
 const classProp = (className: string) => (className ? ` className={styles.${className}}` : '');
 const attrsJsx = (attrs: readonly [string, string][], svg: boolean) =>
   attrs
     .flatMap(([n, v]) => {
       if (!ATTR_NAME.test(n)) return [];
       const name = jsxAttrName(n, svg);
-      return name === null ? [] : [` ${name}=${jsxAttrValue(v)}`];
+      if (name === null || !JSX_ATTR_NAME.test(name)) return [];
+      // React types tabIndex as a number, so an integer value is written as one.
+      if (name === 'tabIndex' && /^-?\d+$/.test(v)) return [` ${name}={${Number(v)}}`];
+      return [` ${name}=${jsxAttrValue(v)}`];
     })
     .join('');
 
 function svgJsx(node: SvgNode, className: string, depth: number): string[] {
   const pad = '  '.repeat(depth);
+  const kept = node.children.filter((c) => typeof c === 'string' || JSX_TAG_NAME.test(c.tag));
   const open = `${pad}<${node.tag}${classProp(className)}${attrsJsx(node.attrs, true)}`;
-  if (node.children.length === 0) return [`${open} />`];
-  if (node.children.every((c) => typeof c === 'string')) {
-    return [`${open}>${node.children.map((c) => (typeof c === 'string' ? jsxText(c) : '')).join('')}</${node.tag}>`];
+  if (kept.length === 0) return [`${open} />`];
+  if (kept.every((c) => typeof c === 'string')) {
+    return [`${open}>${kept.map((c) => (typeof c === 'string' ? jsxText(c) : '')).join('')}</${node.tag}>`];
   }
   return [
     `${open}>`,
-    ...node.children.flatMap((c) => (typeof c === 'string' ? [`${pad}  ${jsxText(c)}`] : svgJsx(c, '', depth + 1))),
+    ...kept.flatMap((c) => (typeof c === 'string' ? [`${pad}  ${jsxText(c)}`] : svgJsx(c, '', depth + 1))),
     `${pad}</${node.tag}>`,
   ];
 }
