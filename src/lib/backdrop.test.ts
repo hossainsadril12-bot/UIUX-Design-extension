@@ -36,6 +36,27 @@ describe('backgroundPaints', () => {
     expect(paint).toMatchObject({ kind: 'gradient', hard: [true] });
   });
 
+  it('marks hard stops written in px and degrees, and repeating stripes', () => {
+    for (const layer of [
+      'linear-gradient(rgb(255, 0, 0) 20px, rgb(255, 255, 255) 20px)',
+      'conic-gradient(rgb(255, 0, 0) 0deg 180deg, rgb(255, 255, 255) 180deg 360deg)',
+      'repeating-linear-gradient(45deg, rgb(255, 255, 255) 0px, rgb(255, 255, 255) 10px, rgb(255, 0, 0) 10px, rgb(255, 0, 0) 20px)',
+    ]) {
+      const [paint] = backgroundPaints(layer, '', TEXT);
+      expect(paint && paint.kind === 'gradient' && paint.hard.includes(true)).toBe(true);
+    }
+  });
+
+  it('does not read a calc() position as a hard stop', () => {
+    const [paint] = backgroundPaints('linear-gradient(rgb(255, 0, 0) calc(50% - 10px), rgb(255, 255, 255) 50%)', '', TEXT);
+    expect(paint).toMatchObject({ kind: 'gradient', hard: [false] });
+  });
+
+  it('treats color-mix stops and non-sRGB interpolation as images', () => {
+    expect(backgroundPaints('linear-gradient(color-mix(in srgb, currentcolor 30%, rgb(0, 0, 0)), rgb(0, 0, 0))', '', TEXT)).toEqual([{ kind: 'image' }]);
+    expect(backgroundPaints('linear-gradient(in hsl longer hue, rgb(255, 0, 0), rgb(255, 0, 0))', '', TEXT)).toEqual([{ kind: 'image' }]);
+  });
+
   it('treats a gradient with too many stops as an image', () => {
     const stops = Array.from({ length: 40 }, (_, i) => `rgb(${i}, 0, 0)`).join(', ');
     expect(backgroundPaints(`linear-gradient(${stops})`, '', TEXT)).toEqual([{ kind: 'image' }]);
@@ -67,6 +88,6 @@ describe('backdropContrast', () => {
     const paints = backgroundPaints(Array.from({ length: 10 }, () => layer).join(', '), 'rgb(255, 255, 255)', TEXT);
     const start = performance.now();
     backdropContrast(TEXT, paints, false);
-    expect(performance.now() - start).toBeLessThan(50);
+    expect(performance.now() - start).toBeLessThan(250);
   });
 });

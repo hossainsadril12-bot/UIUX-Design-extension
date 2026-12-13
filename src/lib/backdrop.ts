@@ -1,4 +1,4 @@
-import { extractColorTokens, parseCssColor } from './color';
+import { parseCssColor } from './color';
 import { compositeOver, evaluateContrast, relativeLuminance } from './contrast';
 import type { ContrastResult, RGBA } from './types';
 
@@ -23,8 +23,9 @@ const MAX_CANDIDATES = 64;
 const MAX_STOPS = 32;
 const MAX_GRADIENTS = 4;
 
-const COLOR =
-  /currentcolor|transparent|#[0-9a-f]{3,8}\b|(?:rgba?|hsla?|oklch|oklab|lab|lch|color)\([^()]*\)/i;
+/** A colour at the start of a gradient argument. */
+const LEADING_COLOR =
+  /^(?:currentcolor|transparent|#[0-9a-f]{3,8}\b|(?:rgba?|hsla?|oklch|oklab|lab|lch|color)\([^()]*\))/i;
 
 /** Splits a CSS value at its top-level commas, ignoring commas inside brackets or quotes. */
 function splitTopLevel(value: string): string[] {
@@ -57,21 +58,31 @@ export function splitLayers(value: string): string[] {
 /** Reads a gradient's colour stops in order, with hard stops marked; null when it cannot. */
 function readGradient(layer: string, textColor: RGBA): Paint | null {
   const inner = layer.slice(layer.indexOf('(') + 1, layer.lastIndexOf(')'));
-  const stops: { color: RGBA; pos: number | null }[] = [];
+  type Pos = { value: number; unit: string } | null;
+  const stops: { color: RGBA; pos: Pos }[] = [];
   for (const arg of splitTopLevel(inner)) {
-    const match = arg.match(COLOR);
+    // Colours the parser cannot resolve, and non-sRGB interpolation (`in hsl longer hue`), whose
+    // hue path can pass far outside the stops: leave these to the approximate image path.
+    if (/color-mix\(|light-dark\(/i.test(arg) || /(^|\s)in\s/i.test(arg)) return null;
+    const match = arg.trim().match(LEADING_COLOR);
     if (!match) continue; // a direction, shape or colour hint
     const color = /^currentcolor$/i.test(match[0]) ? textColor : parseCssColor(match[0]);
     if (!color) return null;
-    const rest = arg.slice(0, match.index) + arg.slice((match.index ?? 0) + match[0].length);
-    const positions = [...rest.matchAll(/(-?\d*\.?\d+)%/g)].map((m) => Number(m[1])).slice(0, 2);
+    const rest = arg.trim().slice(match[0].length);
+    const positions: Pos[] = /calc\(/i.test(rest)
+      ? [null]
+      : [...rest.matchAll(/(-?\d*\.?\d+)(%|px|deg|turn|rad|grad|r?em)(?![a-z])/gi)]
+          .map((m) => ({ value: Number(m[1]), unit: m[2]!.toLowerCase() }))
+          .slice(0, 2);
     if (positions.length === 0) stops.push({ color, pos: null });
     for (const pos of positions) stops.push({ color, pos });
   }
   if (stops.length === 0 || stops.length > MAX_STOPS) return null;
+  // Two stops at the same position (or going back) make a hard edge; positions in different
+  // units cannot be compared, so those pairs are blended.
   const hard = stops.slice(1).map((stop, i) => {
     const prev = stops[i]!.pos;
-    return stop.pos !== null && prev !== null && stop.pos <= prev;
+    return stop.pos !== null && prev !== null && stop.pos.unit === prev.unit && stop.pos.value <= prev.value;
   });
   return { kind: 'gradient', stops: stops.map((s) => s.color), hard };
 }
