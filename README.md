@@ -160,18 +160,17 @@ Run each item on the test page in Chrome (`npm run dev`) and again in Firefox (`
 - [ ] 56. In the prompt, Design tokens lists `#1d4ed8` with `--brand`, `#111827` with `--ink` and `#4b5563` with `--muted`, and `#ffffff`; Fonts lists Inter with a Google Fonts link.
 - [ ] 57. In the prompt, the three `<li>` in Structure have the same class; Styles has a `::before` rule with `content: "★ Popular"`; States has `:hover`, `:focus-visible` and `:active` rules for the button's class.
 - [ ] 58. The fidelity section lists the `fonts.googleapis.com` stylesheet as unreadable.
-- [ ] 59. Switch the target to React + Tailwind and copy again: the Goal asks for exact arbitrary values such as `p-[13px]`. Close and reopen the panel: the target is still React + Tailwind.
+- [ ] 59. Switch the target to React + Tailwind and copy again: the Goal asks for exact arbitrary values such as `p-[13px]`. Close and reopen the panel: Copy UI is collapsed again, so press "Show" before checking that the target is still React + Tailwind.
 - [ ] 60. Code tab, HTML + CSS: Copy HTML and Copy CSS paste the markup and rules. Download .html saves `article-component.html`. Open it at the same window width: it looks like the card (badge, image, ticks, button colour on hover; the chart is an empty box of the same size).
-- [ ] 61. Code format React + CSS modules: Download .jsx saves `Component.jsx` and Download .module.css saves `Component.module.css`; the JSX starts with `import styles from './Component.module.css';`. The format is remembered after reopening the panel.
+- [ ] 61. Code format React + CSS modules: Download .jsx saves `Component.jsx` and Download .module.css saves `Component.module.css`; the JSX starts with `import styles from './Component.module.css';`. After reopening the panel, Copy UI is collapsed again, so press "Show" and open the Code tab before checking that the format is remembered.
 - [ ] 62. Select the "Big grid" block (the light blue cells, then `↑` until the breadcrumb shows `div.big-grid`): the warning "Over 5,000 elements…" shows and every Copy UI action is disabled. Press `↓`: one part shows "1,751 elements" and the actions work.
 - [ ] 63. Click Whole page: the status shows the element count and "8 sections". Copy prompt: the Page overview lists Header, Copy any UI, Main, Questions, Big grid part 1, Big grid part 2, Big grid part 3, Footer in that order, and Design tokens appears once.
 - [ ] 64. Whole page, Code tab, React + CSS modules, Copy JSX: one component per section (`Header`, `CopyAnyUI`, `Main`, …) and `export default function Page()` rendering them in order.
 - [ ] 65. Select the card again, change its padding in Layout, wait a moment and copy the prompt: Styles shows the new padding.
 - [ ] 66. In the whole-page prompt, the Questions section contains the `pl-badge` with the text "New" (open shadow root and slot).
 - [ ] 67. Repeat 54–56 in the light theme: the scope buttons, tabs, dropdowns and confirmation are readable.
-- [ ] 68. On a site whose Content Security Policy blocks frames (for example `frame-src 'none'` or a strict `default-src`), open Copy UI and select an element: the status shows "Could not capture this page." and does not stay on "Capturing…". Hide the section and nothing is captured again until it is shown.
-- [ ] 69. Repeat 54–63 in Firefox (each download saves the named file). Firefox checks are done later, after the Chrome QA.
-
+- [ ] 68. On a page where capture fails (for example a site with a strict Content-Security-Policy), open Copy UI and select an element: the section shows "Could not capture this page." within about 2 seconds, never an endless "Capturing…". Hide the section and nothing is captured again until it is shown.
+- [ ] 69. Repeat 54–63 in Firefox (each download saves the named file).
 ## Known limits
 
 - Extensions cannot run on `chrome://` pages, browser settings pages or the Web Store.

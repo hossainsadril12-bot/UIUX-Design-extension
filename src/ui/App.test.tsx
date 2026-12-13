@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const prefs = vi.hoisted(() => ({ format: 'hex' as string, saved: [] as string[], invalidated: false }));
@@ -49,6 +49,7 @@ vi.mock('./drawers/TypographyDrawer', async (orig) => {
   };
 });
 
+import { runCapture } from '../lib/capture/run';
 import { findSameStyle } from '../lib/match';
 import { isTrusted } from '../lib/trust';
 import { createEditStore } from '../lib/style-edit';
@@ -835,5 +836,23 @@ describe('App Copy UI', () => {
     expect(screen.getByRole('button', { name: 'Selected element' }).getAttribute('aria-pressed')).toBe('true');
     expect(screen.getByRole('button', { name: 'Whole page' })).toBeTruthy();
     expect((screen.getByRole('button', { name: 'Copy prompt' }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it('captures nothing while closed; Show captures the selected element with the panel host excluded', async () => {
+    vi.mocked(runCapture).mockClear();
+    await act(async () => {
+      render(<App host={host} edits={createEditStore()} onClose={onClose} />, { container: host });
+    });
+    selectPageEl();
+    expect(runCapture).not.toHaveBeenCalled();
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Show' }));
+    });
+    // The element capture is debounced by 300 ms.
+    await waitFor(() => expect(runCapture).toHaveBeenCalledTimes(1));
+    expect(runCapture).toHaveBeenCalledWith(
+      { scope: 'element', element: document.getElementById('pageEl') },
+      host,
+    );
   });
 });
