@@ -1,0 +1,122 @@
+import type { Capture, CaptureNode, SvgNode } from '../capture/types';
+import { isInlineContent, VOID_TAGS } from './html';
+
+const SVG_SPECIAL: Record<string, string> = {
+  'xlink:href': 'xlinkHref',
+  'xml:space': 'xmlSpace',
+  'xmlns:xlink': 'xmlnsXlink',
+};
+
+/** The JSX name of an HTML or SVG attribute, or null when JSX has none. */
+export function jsxAttrName(name: string, svg: boolean): string | null {
+  if (name === 'class') return 'className';
+  if (name === 'for') return 'htmlFor';
+  if (name.startsWith('aria-') || name.startsWith('data-')) return name;
+  if (!svg) return name;
+  const special = SVG_SPECIAL[name];
+  if (special) return special;
+  if (name.includes(':')) return null;
+  return name.replace(/-([a-z])/g, (_match: string, letter: string) => letter.toUpperCase());
+}
+
+/** A plain string attribute when safe; else a JS string expression (JSX decodes "&" entities in plain strings). */
+export function jsxAttrValue(value: string): string {
+  return /["&\n]/.test(value) ? `{${JSON.stringify(value)}}` : `"${value}"`;
+}
+
+/** Plain JSX text when it has no { } < > & and no space at either end; else a JS string expression. */
+export function jsxText(text: string): string {
+  return /^[^{}<>&\s](?:[^{}<>&]*[^{}<>&\s])?$/.test(text) ? text : `{${JSON.stringify(text)}}`;
+}
+
+export function componentName(name: string, taken: Set<string>): string {
+  const words = name.replace(/[^A-Za-z0-9]+/g, ' ').trim().split(' ').filter((w) => w !== '');
+  let base = words.map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join('');
+  if (base === '') base = 'Section';
+  if (/^[0-9]/.test(base)) base = `Section${base}`;
+  if (base === 'Page' || base === 'Component') base = `${base}Section`;
+  let candidate = base;
+  let n = 2;
+  while (taken.has(candidate)) candidate = `${base}${n++}`;
+  taken.add(candidate);
+  return candidate;
+}
+
+/** Defence in depth, same rule as the HTML writer: only well-formed attribute names are written. */
+const ATTR_NAME = /^[A-Za-z_:][-\w:.]*$/;
+const classProp = (className: string) => (className ? ` className={styles.${className}}` : '');
+const attrsJsx = (attrs: readonly [string, string][], svg: boolean) =>
+  attrs
+    .flatMap(([n, v]) => {
+      if (!ATTR_NAME.test(n)) return [];
+      const name = jsxAttrName(n, svg);
+      return name === null ? [] : [` ${name}=${jsxAttrValue(v)}`];
+    })
+    .join('');
+
+function svgJsx(node: SvgNode, className: string, depth: number): string[] {
+  const pad = '  '.repeat(depth);
+  const open = `${pad}<${node.tag}${classProp(className)}${attrsJsx(node.attrs, true)}`;
+  if (node.children.length === 0) return [`${open} />`];
+  if (node.children.every((c) => typeof c === 'string')) {
+    return [`${open}>${node.children.map((c) => (typeof c === 'string' ? jsxText(c) : '')).join('')}</${node.tag}>`];
+  }
+  return [
+    `${open}>`,
+    ...node.children.flatMap((c) => (typeof c === 'string' ? [`${pad}  ${jsxText(c)}`] : svgJsx(c, '', depth + 1))),
+    `${pad}</${node.tag}>`,
+  ];
+}
+
+function nodeJsx(node: CaptureNode, depth: number): string[] {
+  const pad = '  '.repeat(depth);
+  if (node.kind === 'svg' && node.svg) return svgJsx(node.svg, node.className, depth);
+  if (node.kind === 'placeholder') {
+    return [
+      `${pad}<div${classProp(node.className)} data-placeholder="${node.tag}">{/* ${node.tag} placeholder, ${node.geometry.width}×${node.geometry.height} px */}</div>`,
+    ];
+  }
+  const open = `${pad}<${node.tag}${classProp(node.className)}${attrsJsx(node.attrs, false)}`;
+  if (VOID_TAGS.has(node.tag) || node.children.length === 0) return [`${open} />`];
+  if (isInlineContent(node)) {
+    const inner = node.children
+      .map((c) => (c.type === 'text' ? jsxText(c.text) : nodeJsx(c.node, 0).map((l) => l.trim()).join('')))
+      .join('');
+    return [`${open}>${inner}</${node.tag}>`];
+  }
+  return [
+    `${open}>`,
+    ...node.children.flatMap((c) => (c.type === 'element' ? nodeJsx(c.node, depth + 1) : [])),
+    `${pad}</${node.tag}>`,
+  ];
+}
+
+export function jsxTree(root: CaptureNode, depth = 0): string {
+  return nodeJsx(root, depth).join('\n');
+}
+
+const IMPORT = "import styles from './Component.module.css';";
+const body = (root: CaptureNode) => ['  return (', jsxTree(root, 2), '  );'];
+
+export function renderJsx(capture: Capture): string {
+  if (capture.scope === 'element') {
+    const root = capture.parts[0]?.root;
+    return [IMPORT, '', 'export default function Component() {', ...(root ? body(root) : ['  return null;']), '}', ''].join('\n');
+  }
+  const taken = new Set<string>();
+  const names = capture.parts.map((p) => componentName(p.name, taken));
+  const sections = capture.parts.flatMap((p, i) => [`export function ${names[i] ?? 'Section'}() {`, ...body(p.root), '}', '']);
+  return [
+    IMPORT,
+    '',
+    ...sections,
+    'export default function Page() {',
+    '  return (',
+    '    <>',
+    ...names.map((n) => `      <${n} />`),
+    '    </>',
+    '  );',
+    '}',
+    '',
+  ].join('\n');
+}
