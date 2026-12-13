@@ -63,6 +63,13 @@ describe('LayoutSection', () => {
     expect(el.style.getPropertyValue('height')).toBe('60px');
   });
 
+  it('keeps W and H enabled for images, which are inline but honour width and height', () => {
+    el = document.createElement('img');
+    document.body.appendChild(el);
+    renderIt({ layout: { ...block, display: 'inline', label: 'inline' } });
+    expect((screen.getByLabelText('width') as HTMLInputElement).disabled).toBe(false);
+  });
+
   it('disables W and H for inline elements, which ignore them', () => {
     renderIt({ layout: { ...block, display: 'inline', label: 'inline' } });
     expect((screen.getByLabelText('width') as HTMLInputElement).disabled).toBe(true);

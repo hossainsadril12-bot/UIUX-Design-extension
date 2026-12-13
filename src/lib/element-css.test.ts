@@ -69,6 +69,16 @@ describe('elementCss', () => {
     expect(out).not.toContain('margin');
   });
 
+  it('writes elliptical corners as "horizontal / vertical"', () => {
+    const out = css({
+      'border-top-left-radius': '50% 20%',
+      'border-top-right-radius': '50% 20%',
+      'border-bottom-right-radius': '50% 20%',
+      'border-bottom-left-radius': '50% 20%',
+    });
+    expect(out).toContain('  border-radius: 50% / 20%;');
+  });
+
   it('writes one border line when all sides match, else one line per side', () => {
     const sides = (w: string) => ({
       'border-top-width': w,

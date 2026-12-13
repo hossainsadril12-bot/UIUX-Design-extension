@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { copyText } from '../lib/clipboard';
 import { cssSelectorFor, elementCss } from '../lib/element-css';
+import { isTrusted } from '../lib/trust';
 import { elementLabel, getChildTarget, getParentTarget } from '../lib/element-tree';
 import { createInspectDeps, inspectElement } from '../lib/inspect';
 import { siblingGaps, type SiblingGap } from '../lib/measure';
@@ -64,7 +65,9 @@ function CopyStyles({ element, format }: { element: Element; format: ColorFormat
         type="button"
         aria-label="Copy styles"
         title="Copy this element's CSS (text, colours, spacing, border, radius, shadow, layout)"
-        onClick={() => void copy()}
+        onClick={(e) => {
+          if (isTrusted(e.nativeEvent)) void copy();
+        }}
         className="rounded-md border border-neutral-200 bg-white px-2 py-1 text-[11px] font-medium hover:border-neutral-400 dark:border-neutral-700 dark:bg-neutral-950"
       >
         {copied ? 'Copied' : 'Copy styles'}
@@ -135,7 +138,7 @@ export function Details({
   return (
     <>
       <Breadcrumb crumbs={data.crumbs} onSelect={onSelect} onWheelStep={step} />
-      <CopyStyles element={data.element} format={colorFormat} />
+      <CopyStyles key={elementId(data.element)} element={data.element} format={colorFormat} />
       <ColorSection
         colors={data.colors}
         format={colorFormat}

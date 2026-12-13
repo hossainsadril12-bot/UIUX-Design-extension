@@ -336,6 +336,20 @@ export function createEditStore(): EditStore {
 
 const SIDES = ['top', 'right', 'bottom', 'left'] as const;
 
+/**
+ * border-radius shorthand from the four corner longhands (top-left, top-right, bottom-right,
+ * bottom-left). An elliptical corner is computed as "8px 4px"; the shorthand then needs
+ * "horizontal / vertical" lists.
+ */
+export function radiusShorthand(corners: [string, string, string, string]): string {
+  const pairs = corners.map((c) => c.trim().split(/\s+/));
+  const h = pairs.map((p) => p[0] ?? '0px') as [string, string, string, string];
+  const v = pairs.map((p) => p[1] ?? p[0] ?? '0px') as [string, string, string, string];
+  const horizontal = collapseSides(h);
+  const vertical = collapseSides(v);
+  return horizontal === vertical && pairs.every((p) => p.length < 2) ? horizontal : `${horizontal} / ${vertical}`;
+}
+
 /** Shortest CSS shorthand for four edge (or corner) values in top, right, bottom, left order. */
 export function collapseSides([t, r, b, l]: [string, string, string, string]): string {
   if (t === r && r === b && b === l) return t;
@@ -358,7 +372,7 @@ export function buildCss(changes: Record<string, string>, current: (property: st
 
   if (RADIUS_PROPS.some((p) => p in changes)) {
     // border-radius shorthand takes corners in the same order as edges take sides.
-    lines.push(`border-radius: ${collapseSides(RADIUS_PROPS.map(valueOf) as [string, string, string, string])};`);
+    lines.push(`border-radius: ${radiusShorthand(RADIUS_PROPS.map(valueOf) as [string, string, string, string])};`);
     for (const p of RADIUS_PROPS) done.add(p);
   }
 

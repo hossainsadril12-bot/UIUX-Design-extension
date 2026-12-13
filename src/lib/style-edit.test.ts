@@ -176,6 +176,11 @@ describe('buildCss', () => {
     expect(buildCss({}, current)).toBe('');
   });
 
+  it('writes elliptical corners as "horizontal / vertical" radius lists', () => {
+    const radii = (p: string) => (p === 'border-top-right-radius' ? '8px 4px' : p.endsWith('-radius') ? '8px' : current(p));
+    expect(buildCss({ 'border-top-left-radius': '8px' }, radii)).toBe('border-radius: 8px / 8px 4px 8px 8px;');
+  });
+
   it('collapses corner radius edits into one border-radius line', () => {
     const radii = (p: string) => (p.endsWith('-radius') ? '4px' : current(p));
     expect(buildCss({ 'border-top-left-radius': '12px' }, radii)).toBe('border-radius: 12px 4px 4px;');

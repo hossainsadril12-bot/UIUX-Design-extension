@@ -1,5 +1,5 @@
 import { extractColorTokens, formatAs, parseCssColor, type ColorFormat } from './color';
-import { collapseSides } from './style-edit';
+import { collapseSides, radiusShorthand } from './style-edit';
 import type { StyleLike } from './types';
 
 const SIDES = ['top', 'right', 'bottom', 'left'] as const;
@@ -84,7 +84,7 @@ export function elementCss(style: StyleLike, selector: string, format: ColorForm
     SIDES.forEach((s, i) => add(`border-${s}`, borders[i] ?? null));
   }
   const radii = CORNERS.map((c) => get(`border-${c}-radius`) || '0px') as Four;
-  if (!radii.every(isZero)) add('border-radius', collapseSides(radii));
+  if (!radii.every(isZero)) add('border-radius', radiusShorthand(radii));
 
   // Paint
   add('background-color', color('background-color'));

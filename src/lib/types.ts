@@ -27,7 +27,7 @@ export interface RectLike {
   height: number;
 }
 
-/** width/height are the border-box size in CSS px. */
+/** Corner radii in CSS px (the horizontal radius of an elliptical corner). */
 export interface Corners {
   topLeft: number;
   topRight: number;
@@ -35,6 +35,7 @@ export interface Corners {
   bottomLeft: number;
 }
 
+/** width/height are the border-box size in CSS px. */
 export interface BoxModel {
   width: number;
   height: number;

@@ -2,8 +2,11 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('../lib/clipboard', () => ({ copyText: vi.fn(() => Promise.resolve(true)) }));
+// happy-dom events are untrusted; tests flip this to simulate trusted/untrusted input.
+vi.mock('../lib/trust', () => ({ isTrusted: vi.fn(() => true) }));
 
 import { copyText } from '../lib/clipboard';
+import { isTrusted } from '../lib/trust';
 import { Details } from './Details';
 import { createEditStore } from '../lib/style-edit';
 
@@ -77,5 +80,16 @@ describe('Details', () => {
     expect(text.startsWith('.btn {')).toBe(true);
     expect(text).toContain('  color: #ff0000;');
     expect(text).toContain('  padding: 8px 16px;');
+  });
+
+  it('Copy styles ignores an untrusted click', () => {
+    const btn = document.createElement('button');
+    btn.className = 'btn';
+    document.body.appendChild(btn);
+    vi.mocked(copyText).mockClear();
+    vi.mocked(isTrusted).mockReturnValueOnce(false);
+    render(<Details hovered={null} selected={btn} onSelect={() => {}} edits={createEditStore()} editVersion={0} locked={false} {...callbacks} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Copy styles' }));
+    expect(copyText).not.toHaveBeenCalled();
   });
 });

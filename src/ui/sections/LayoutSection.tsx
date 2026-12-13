@@ -21,6 +21,7 @@ export interface LayoutSectionProps {
 const ARROW: Record<Side, string> = { top: '↑', bottom: '↓', right: '→', left: '←' };
 const EDGE_SIDES = ['top', 'right', 'bottom', 'left'] as const;
 const PREFIX = { top: 'T', right: 'R', bottom: 'B', left: 'L' } as const;
+const REPLACED = new Set(['IMG', 'SVG', 'VIDEO', 'CANVAS', 'IFRAME', 'EMBED', 'OBJECT', 'INPUT', 'TEXTAREA', 'SELECT']);
 // Shorthand order, matching RADIUS_PROPS.
 const CORNERS = [
   { key: 'topLeft', label: 'top left', glyph: '⌜' },
@@ -65,7 +66,8 @@ export function LayoutSection({ element, box, layout, rootFontSize, gaps, edits,
   const contentBox = view.getComputedStyle(element).getPropertyValue('box-sizing') !== 'border-box';
   const extraX = contentBox ? padding.left + padding.right + border.left + border.right : 0;
   const extraY = contentBox ? padding.top + padding.bottom + border.top + border.bottom : 0;
-  const inline = layout.display === 'inline';
+  // Non-replaced inline elements ignore width/height; images, media and form controls do not.
+  const inline = layout.display === 'inline' && !REPLACED.has(element.tagName.toUpperCase());
   const sizeField = (property: 'width' | 'height', label: string, value: number, extra: number) => (
     <SpacingField
       key={property}
