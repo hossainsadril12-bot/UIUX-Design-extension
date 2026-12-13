@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Pixel Lens: Copy UI test page</title>
+  <!-- Cross-origin stylesheet without crossorigin: its rules cannot be read, so it must be listed under limits. -->
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap">
+  <style>
+    :root { --brand: #1d4ed8; --ink: #111827; --muted: #4b5563; --line: #e5e7eb; }
+    body { margin: 0; font-family: Inter, system-ui, sans-serif; color: var(--ink); background: #f9fafb; }
+    .site-header { position: sticky; top: 0; z-index: 10; display: flex; align-items: center; justify-content: space-between; padding: 12px 32px; background: #ffffff; border-bottom: 1px solid var(--line); }
+    .logo { font-weight: 700; font-size: 18px; }
+    .site-header nav a { margin-left: 16px; color: var(--brand); text-decoration: none; font-size: 14px; }
+    .site-header nav a:hover { text-decoration: underline; }
+    .hero { padding: 64px 32px; text-align: center; }
+    .hero h1 { margin: 0 0 12px; font-size: 48px; font-weight: 700; letter-spacing: -0.02em; }
+    .hero p { margin: 0; color: var(--muted); font-size: 18px; }
+    .pricing { display: flex; justify-content: center; padding: 32px; }
+    .card { position: relative; width: 320px; padding: 24px; background: #ffffff; border: 1px solid var(--line); border-radius: 16px; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06), 0 8px 24px rgba(17, 24, 39, 0.08); }
+    .card::before { content: "★ Popular"; position: absolute; top: -12px; left: 24px; padding: 2px 10px; border-radius: 999px; background: var(--brand); color: #ffffff; font-size: 12px; font-weight: 600; }
+    .card img { display: block; width: 100%; height: 160px; object-fit: cover; border-radius: 12px; }
+    .card h3 { margin: 16px 0 4px; font-size: 20px; font-weight: 600; }
+    .price { margin: 0 0 16px; color: var(--muted); font-size: 14px; }
+    .features { list-style: none; margin: 0 0 20px; padding: 0; }
+    .features li { display: flex; align-items: center; gap: 8px; padding: 6px 0; font-size: 14px; }
+    .features li::after { content: ""; flex: 1; border-bottom: 1px dashed var(--line); }
+    .features svg { flex: none; width: 16px; height: 16px; color: var(--brand); }
+    .btn { display: flex; align-items: center; justify-content: center; width: 100%; padding: 12px 20px; border: 0; border-radius: 10px; background: var(--brand); color: #ffffff; font: 600 15px/1.2 Inter, sans-serif; cursor: pointer; }
+    .btn:hover { background: #1e40af; }
+    .btn:focus-visible { outline: 3px solid #93c5fd; outline-offset: 2px; }
+    .btn:active { transform: translateY(1px); }
+    .spark { display: block; width: 100%; height: 48px; margin-top: 16px; border-radius: 8px; background: #eef2ff; }
+    .faq { max-width: 720px; margin: 0 auto; padding: 32px; }
+    .faq h2 { margin: 0 0 12px; font-size: 28px; }
+    .faq p { color: var(--muted); line-height: 1.6; }
+    .big-grid { padding: 32px; }
+    .big-grid > div { display: grid; grid-template-columns: repeat(50, 1fr); gap: 2px; margin-bottom: 8px; }
+    .big-grid span { height: 6px; background: #c7d2fe; }
+    .site-footer { padding: 24px 32px; border-top: 1px solid var(--line); color: var(--muted); font-size: 13px; }
+  </style>
+</head>
+<body>
+  <header class="site-header">
+    <span class="logo">Acme</span>
+    <nav aria-label="Main"><a href="#pricing">Pricing</a><a href="#faq">FAQ</a><a href="/docs">Docs</a></nav>
+  </header>
+
+  <div class="hero">
+    <h1>Copy any UI</h1>
+    <p>A test page for Pixel Lens Copy UI.</p>
+  </div>
+
+  <main class="pricing" id="pricing">
+    <article class="card">
+      <img alt="Preview" width="640" height="320" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='640' height='320'%3E%3Crect width='640' height='320' fill='%23c7d2fe'/%3E%3Ccircle cx='320' cy='160' r='80' fill='%231d4ed8'/%3E%3C/svg%3E">
+      <h3>Starter plan</h3>
+      <p class="price">$12 / month, billed {yearly} &amp; &lt;cancel anytime&gt;</p>
+      <ul class="features">
+        <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 12l5 5L20 7"></path></svg>Unlimited projects</li>
+        <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 12l5 5L20 7"></path></svg>Unlimited projects</li>
+        <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 12l5 5L20 7"></path></svg>Unlimited projects</li>
+      </ul>
+      <button class="btn" type="button">Get started</button>
+      <canvas class="spark" width="272" height="48"></canvas>
+    </article>
+  </main>
+
+  <div class="faq" id="faq">
+    <h2>Questions</h2>
+    <p>Can I cancel? Yes, any time. <pl-badge>New</pl-badge></p>
+  </div>
+
+  <div class="big-grid" aria-label="Big grid">
+    <div></div>
+    <div></div>
+    <div></div>
+  </div>
+
+  <footer class="site-footer">© Acme. Test content only.</footer>
+
+  <script>
+    // 3 × 1,750 cells: the grid is over 5,000 elements, each part is not.
+    for (const part of document.querySelectorAll('.big-grid > div')) {
+      for (let i = 0; i < 1750; i += 1) part.appendChild(document.createElement('span'));
+    }
+    // A custom element with an open shadow root and a slot.
+    customElements.define('pl-badge', class extends HTMLElement {
+      constructor() {
+        super();
+        const root = this.attachShadow({ mode: 'open' });
+        const style = document.createElement('style');
+        style.textContent = '.b { display: inline-block; padding: 2px 8px; border-radius: 6px; background: #ecfdf5; color: #047857; font: 600 12px Inter, sans-serif; }';
+        const span = document.createElement('span');
+        span.className = 'b';
+        span.appendChild(document.createElement('slot'));
+        root.append(style, span);
+      }
+    });
+    // Canvas content is not captured; it becomes a placeholder of the same size.
+    const ctx = document.querySelector('.spark').getContext('2d');
+    ctx.strokeStyle = '#1d4ed8';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    [30, 18, 26, 10, 22, 6, 14].forEach((y, i) => (i === 0 ? ctx.moveTo(0, y) : ctx.lineTo(i * 45, y)));
+    ctx.stroke();
+  </script>
+</body>
+</html>

@@ -12,6 +12,7 @@ import { TypographyDrawer, type TypeProp } from './drawers/TypographyDrawer';
 import { Overlay } from './Overlay';
 import { Panel } from './Panel';
 import { PanelFooter } from './PanelFooter';
+import { CopyUISection } from './sections/CopyUISection';
 import { PickerSection } from './sections/PickerSection';
 import { useInspector } from './useInspector';
 import { usePixelPicker } from './usePixelPicker';
@@ -271,6 +272,7 @@ export function App({ host, edits, onClose }: AppProps) {
               colorFormat={colorFormat}
               onColorFormat={changeColorFormat}
             />
+            <CopyUISection selected={selected} host={host} editVersion={editVersion} />
           </Panel>
         </div>
       </div>
