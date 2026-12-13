@@ -120,8 +120,13 @@ export interface ContrastResult {
   aa: boolean;
   aaa: boolean;
   largeText: boolean;
-  /** True when a background image/gradient sits behind the text. */
+  /** True when a background image or gradient sits behind the text. */
   approximate: boolean;
+  /**
+   * True when the ratio is the lowest point of a gradient behind the text and no image is
+   * there too. The UI shows this note instead of the image note.
+   */
+  gradient: boolean;
 }
 
 export interface TypographyInfo {

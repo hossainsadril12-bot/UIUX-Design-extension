@@ -19,7 +19,7 @@ const info: TypographyInfo = {
   color: { hex: '#ffffff', rgb: 'rgb(255 255 255)', hsl: 'hsl(0 0% 100%)', oklch: 'oklch(100% 0 0)' },
   colorVariable: '--ink',
   source: { kind: 'google', url: 'https://fonts.google.com/specimen/Inter' },
-  contrast: { ratio: 8.59, aa: true, aaa: true, largeText: false, approximate: false },
+  contrast: { ratio: 8.59, aa: true, aaa: true, largeText: false, approximate: false, gradient: false },
 };
 
 const makeEdit = (over: Partial<Omit<TypographyEdit, 'element'>> = {}): TypographyEdit & { element: HTMLElement } => {
@@ -55,6 +55,13 @@ describe('TypographySection (read-only)', () => {
     expect(screen.queryByText('var(--ink)')).toBeNull(); // text colour lives in Colors now
     expect((screen.getByLabelText('Size') as HTMLInputElement).disabled).toBe(true);
     expect(screen.queryByRole('group', { name: 'Apply typography to' })).toBeNull();
+  });
+
+  it('says the contrast is the lowest across a gradient background', () => {
+    const contrast = { ...info.contrast, approximate: true, gradient: true };
+    render(<TypographySection typography={{ ...info, contrast }} rootFontSize={16} />);
+    expect(screen.getByText('(lowest point of gradient)')).toBeTruthy();
+    expect(screen.queryByText(/approx\./)).toBeNull();
   });
 
   it('links the font source next to the Font label, outside the Font box', () => {

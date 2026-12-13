@@ -90,7 +90,7 @@ Run each item on the test page in Chrome (`npm run dev`) and again in Firefox (`
 - [ ] 4. Press ↑ on the button: the selection goes straight to `main` (the two wrapper divs are skipped).
 - [ ] 5. Lock the card `section`: border `#d1d5db` with `var(--line)`, and two shadow colors.
 - [ ] 6. Lock the low-contrast paragraph: AA fail.
-- [ ] 7. Lock the gradient text: contrast marked "(approx., image behind)". Lock the `.hero` div: two gradient colors.
+- [ ] 7. Lock the gradient text: contrast is the lowest across the two gradient colours and is marked "(lowest point of gradient)". Lock the `.hero` div: two gradient colors.
 - [ ] 8. Lock the fallback paragraph:
   - Declared family `NotARealFont`, rendered `Georgia` (or `serif`), with the Fallback warning.
   - 20px / 1.25rem, line height 30px, letter spacing 0.4px, transform uppercase.
@@ -151,6 +151,7 @@ Run each item on the test page in Chrome (`npm run dev`) and again in Firefox (`
 - The panel's sibling cards and W × H refresh when you select or edit, not on window resize or page layout changes (the page redlines stay live).
 - Keys typed in a page's own closed shadow-root input can still trigger the I/M shortcuts.
 - Tabs that were open before the extension was installed need a reload.
+- Contrast over a gradient is the lowest point of the gradient. With a photo, several gradients, a gradient using `color-mix()` or a non-sRGB colour space (`in oklch`, `in hsl`), or a gradient the panel cannot read, it is an estimate marked "(approx., image or pattern behind)". Gradient text (`background-clip: text`) and background size, position and repeat are not taken into account.
 - A site with a strict Content Security Policy can block Google fonts; the drawer then says "Font blocked by site".
 - Chrome asks for local font permission once per site, not once for the extension.
 - Same-style edits do not reach elements the site adds later (for example with infinite scroll).

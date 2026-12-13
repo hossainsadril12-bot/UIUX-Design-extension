@@ -1,6 +1,7 @@
 import { getBoxModel, getLayoutInfo } from './box-model';
 import { extractColorTokens, formatColor, parseCssColor } from './color';
-import { evaluateContrast, isLargeText, resolveBackground } from './contrast';
+import { backdropContrast, backgroundPaints, isOpaque, type Paint } from './backdrop';
+import { isLargeText } from './contrast';
 import { collectStyleRules } from './css-rules';
 import { findColorVariable } from './css-vars';
 import { elementLabel, getBreadcrumb, hasDirectText, hasVisibleText } from './element-tree';
@@ -99,25 +100,21 @@ export function collectColors(el: Element, style: StyleLike, deps: InspectDeps):
   });
 }
 
-function backgroundLayers(
-  el: Element,
-  getStyle: InspectDeps['getStyle'],
-): { layers: RGBA[]; approximate: boolean } {
-  const layers: RGBA[] = [];
-  let approximate = false;
-  let current: Element | null = el;
-  while (current) {
+/** Background paints behind the text, nearest first, ending at the first opaque one. */
+function backdropPaints(el: Element, getStyle: InspectDeps['getStyle'], textColor: RGBA): Paint[] {
+  const paints: Paint[] = [];
+  for (let current: Element | null = el; current; current = current.parentElement) {
     const style = getStyle(current);
-    const image = style.getPropertyValue('background-image');
-    if (image && image !== 'none') approximate = true;
-    const bg = parseCssColor(style.getPropertyValue('background-color') || 'transparent');
-    if (bg && bg.a > 0) {
-      layers.push(bg);
-      if (bg.a >= 1) break;
+    for (const paint of backgroundPaints(
+      style.getPropertyValue('background-image'),
+      style.getPropertyValue('background-color'),
+      textColor,
+    )) {
+      paints.push(paint);
+      if (isOpaque(paint)) return paints;
     }
-    current = current.parentElement;
   }
-  return { layers, approximate };
+  return paints;
 }
 
 function readTypography(el: Element, style: StyleLike, deps: InspectDeps): TypographyInfo {
@@ -131,7 +128,7 @@ function readTypography(el: Element, style: StyleLike, deps: InspectDeps): Typog
   const lineHeight = parseFloat(lineHeightRaw);
   const letterSpacing = parseFloat(letterSpacingRaw);
   const color = parseCssColor(get('color') || 'transparent') ?? BLACK;
-  const { layers, approximate } = backgroundLayers(el, deps.getStyle);
+  const paints = backdropPaints(el, deps.getStyle, color);
 
   return {
     declaredFamilies,
@@ -146,12 +143,7 @@ function readTypography(el: Element, style: StyleLike, deps: InspectDeps): Typog
     color: formatColor(color),
     colorVariable: findColorVariable(el, 'color', deps.rules),
     source: findFontSource(rendered, deps.fontInputs),
-    contrast: evaluateContrast(
-      color,
-      resolveBackground(layers),
-      isLargeText(fontSize, fontWeight),
-      approximate,
-    ),
+    contrast: backdropContrast(color, paints, isLargeText(fontSize, fontWeight)),
   };
 }
 

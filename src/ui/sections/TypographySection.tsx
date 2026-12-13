@@ -250,7 +250,11 @@ export function TypographySection({ typography: t, rootFontSize, edit }: Typogra
             <Badge ok={t.contrast.aa}>AA</Badge>
             <Badge ok={t.contrast.aaa}>AAA</Badge>
             {t.contrast.largeText && <span className="text-neutral-500">large text</span>}
-            {t.contrast.approximate && <span className="text-neutral-500">(approx., image behind)</span>}
+            {t.contrast.gradient ? (
+              <span className="text-neutral-500">(lowest point of gradient)</span>
+            ) : (
+              t.contrast.approximate && <span className="text-neutral-500">(approx., image or pattern behind)</span>
+            )}
           </dd>
         </dl>
       </div>

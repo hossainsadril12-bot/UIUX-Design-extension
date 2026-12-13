@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
+import { contrastRatio } from './contrast';
 import { inspectElement, type InspectDeps } from './inspect';
 
 const deps = (): InspectDeps => ({
@@ -14,6 +15,101 @@ beforeEach(() => {
     <div id="card" style="background-color: rgb(0, 0, 255);">
       <p id="text" style="color: rgb(255, 255, 255); font-family: Inter, sans-serif; font-size: 16px; font-weight: 700; padding: 8px; border: 2px solid rgb(255, 0, 0);">Hello</p>
     </div>`;
+});
+
+const WHITE = { r: 255, g: 255, b: 255, a: 1 };
+
+describe('contrast on a gradient background', () => {
+  it('measures text against the gradient stops and reports the worst one', () => {
+    document.body.innerHTML = `
+      <section id="hero" style="background-color: rgb(255, 255, 255); background-image: linear-gradient(135deg, rgb(79, 70, 229), rgb(147, 51, 234));">
+        <h1 id="title" style="color: rgb(255, 255, 255); font-size: 16px;">Hi</h1>
+      </section>`;
+    const t = inspectElement(document.getElementById('title')!, deps()).typography!;
+    const worst = Math.min(
+      contrastRatio(WHITE, { r: 79, g: 70, b: 229, a: 1 }),
+      contrastRatio(WHITE, { r: 147, g: 51, b: 234, a: 1 }),
+    );
+    expect(t.contrast.ratio).toBe(Math.round(worst * 100) / 100);
+    expect(t.contrast.ratio).toBeGreaterThan(4.5);
+    expect(t.contrast.gradient).toBe(true);
+    expect(t.contrast.approximate).toBe(true);
+  });
+
+  it('blends see-through gradient stops with the background below them', () => {
+    document.body.innerHTML = `
+      <div style="background-color: rgb(0, 0, 0);">
+        <p id="text" style="color: rgb(255, 255, 255); background-image: linear-gradient(rgba(255, 255, 255, 0), rgba(255, 255, 255, 0.5));">Hi</p>
+      </div>`;
+    const t = inspectElement(document.getElementById('text')!, deps()).typography!;
+    // Worst stop: 50% white over black = rgb(128, 128, 128).
+    expect(t.contrast.ratio).toBe(Math.round(contrastRatio(WHITE, { r: 128, g: 128, b: 128, a: 1 }) * 100) / 100);
+    expect(t.contrast.gradient).toBe(true);
+  });
+
+  it('reports 1:1 when the text colour lies inside the gradient', () => {
+    document.body.innerHTML = `
+      <div style="background-image: linear-gradient(rgb(255, 255, 255), rgb(0, 0, 0));">
+        <p id="text" style="color: rgb(118, 118, 118);">Hi</p>
+      </div>`;
+    const t = inspectElement(document.getElementById('text')!, deps()).typography!;
+    expect(t.contrast.ratio).toBe(1);
+    expect(t.contrast.aa).toBe(false);
+    expect(t.contrast.gradient).toBe(true);
+  });
+
+  it('finds a dip between two stops (dark text on red to blue)', () => {
+    document.body.innerHTML = `
+      <div style="background-image: linear-gradient(rgb(255, 0, 0), rgb(0, 0, 255));">
+        <p id="text" style="color: rgb(0, 0, 0);">Hi</p>
+      </div>`;
+    const t = inspectElement(document.getElementById('text')!, deps()).typography!;
+    const stopsOnly = contrastRatio({ r: 0, g: 0, b: 0, a: 1 }, { r: 0, g: 0, b: 255, a: 1 });
+    expect(t.contrast.ratio).toBeLessThan(stopsOnly - 0.3);
+  });
+
+  it('puts a see-through nearer background above the gradient and the gradient element colour below it', () => {
+    document.body.innerHTML = `
+      <section style="background-color: rgb(0, 0, 0); background-image: linear-gradient(rgba(255, 255, 255, 0.5), rgba(255, 255, 255, 0.5));">
+        <div style="background-color: rgba(0, 0, 0, 0.5);">
+          <p id="text" style="color: rgb(255, 255, 255);">Hi</p>
+        </div>
+      </section>`;
+    const t = inspectElement(document.getElementById('text')!, deps()).typography!;
+    // Black, then 50% white (128), then 50% black on top: 64.
+    expect(t.contrast.ratio).toBe(Math.round(contrastRatio(WHITE, { r: 64, g: 64, b: 64, a: 1 }) * 100) / 100);
+  });
+
+  it('keeps the image note when a photo sits under a gradient overlay', () => {
+    document.body.innerHTML = `
+      <div style="background-image: linear-gradient(rgba(0, 0, 0, 0.6), rgba(0, 0, 0, 0.6)), url(hero.jpg);">
+        <p id="text" style="color: rgb(255, 255, 255);">Hi</p>
+      </div>`;
+    const t = inspectElement(document.getElementById('text')!, deps()).typography!;
+    expect(t.contrast.approximate).toBe(true);
+    expect(t.contrast.gradient).toBe(false);
+  });
+
+  it('uses the top gradient layer over the one below it', () => {
+    document.body.innerHTML = `
+      <div style="background-image: linear-gradient(rgba(0, 0, 0, 0.5), rgba(0, 0, 0, 0.5)), linear-gradient(rgb(0, 0, 255), rgb(0, 0, 255));">
+        <p id="text" style="color: rgb(0, 0, 0);">Hi</p>
+      </div>`;
+    const t = inspectElement(document.getElementById('text')!, deps()).typography!;
+    // Half black over blue: rgb(0, 0, 128).
+    expect(t.contrast.ratio).toBe(Math.round(contrastRatio({ r: 0, g: 0, b: 0, a: 1 }, { r: 0, g: 0, b: 128, a: 1 }) * 100) / 100);
+  });
+
+  it('keeps an image background as approximate, not gradient', () => {
+    document.body.innerHTML = `
+      <div style="background-color: rgb(0, 0, 0); background-image: url(photo.png);">
+        <p id="text" style="color: rgb(255, 255, 255);">Hi</p>
+      </div>`;
+    const t = inspectElement(document.getElementById('text')!, deps()).typography!;
+    expect(t.contrast.ratio).toBe(21);
+    expect(t.contrast.approximate).toBe(true);
+    expect(t.contrast.gradient).toBe(false);
+  });
 });
 
 describe('inspectElement', () => {
