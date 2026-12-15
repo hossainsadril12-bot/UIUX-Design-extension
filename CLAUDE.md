@@ -10,7 +10,7 @@ Pixel Lens (a placeholder name) is a browser extension for UI/UX designers. It r
 - live-edit spacing, size, radius, colours and fonts,
 - copy a component or a whole page as an AI prompt or as code.
 
-The owner is a UI/UX designer who vibe codes, so prefer common, AI-friendly patterns. The full original design is in `SPEC.md`. Most phases have a spec in `docs/spine/specs/` and a build plan in `docs/spine/plans/`. Phase 1 has only a plan, and Phases 3 and 4b have neither yet. Do not re-ask decisions that a spec already settles.
+The owner is a UI/UX designer who vibe codes, so prefer common, AI-friendly patterns. The full original design is in `SPEC.md`. Most phases have a spec in `docs/spine/specs/` and a build plan in `docs/spine/plans/`. Phase 1 has only a plan, and Phase 4b has neither yet. Do not re-ask decisions that a spec already settles.
 
 - Repo: https://github.com/hossainsadril12-bot/UIUX-Design-extension (default branch `main`).
 - The owner's `Design Approach/` folder (screenshots) stays local and untracked. Never commit or push it.
@@ -89,12 +89,26 @@ The owner uses the Spine plugin workflow:
 | Gradient contrast | Contrast over a gradient uses the lowest point | PR #3, 2026-12-13 |
 | 5 Copy UI | Selected element or whole page, copied as an AI prompt (HTML+CSS, React+Tailwind, React+CSS modules) or as code (HTML+CSS download, React+CSS modules) | PR #4, 2026-12-13 (`2b4f34e`) |
 
-Build order decided by the owner: Phase 4b comes next (global colour and font swap, whole-page scope), after Phase 3 Page scan (palette, type styles and spacing scale for the whole page). Confirm the next phase with the owner before starting. An MCP server and a Claude skill come in a later phase. Agentation is licensed PolyForm Shield, so copy no code from it, only general ideas.
+**Chrome first (owner decision, 2026-12-15):** finish the whole product for Chrome before any Firefox work. Firefox QA and Firefox-only fixes wait until then. Keep the code Firefox-compatible (no Chrome-only API without a fallback), but run QA in Chrome only.
 
-## Open items (as of 2026-12-13)
+## Current work: Phase 3 Page scan (ready to build)
+
+Framing is done and the owner approved the spec, the plan and the wireframe on 2026-12-15 (PR #6). Do not re-frame or re-ask these decisions.
+
+- Spec: `docs/spine/specs/2026-12-15-phase-3-page-scan-design.md`
+- Plan: `docs/spine/plans/2026-12-15-phase-3-page-scan.md` (12 tasks, test-first, with the exact code and tests)
+- Wireframe: https://claude.ai/artifact/33NhDzrr2GEbWd6PfhC2Gb
+- Summary: a new **Page** tab beside the existing sections (now the **Element** tab). It scans every rendered element and shows the palette (Accent = colourful colours from any role, plus neutral Text / Background / Border; near-duplicates merged at ΔE2000 < 2, adjustable), type styles, and spacing and radius scales. Hovering a row outlines the matching elements, clicking copies the value, shift-clicking two colours compares their contrast, and one button copies everything as CSS variables.
+- Next step: build it with the subagent build (one implementer per task, a review after each task), on a fresh branch from `main` such as `feat/phase-3-page-scan-build`. Then do the whole-branch review, Chrome QA (README steps 70–83, added by Task 12), a PR and a merge after the owner's OK.
+- On a new machine, `.spine/` is missing. Recreate `.spine/config.md` with the same stack and conventions as this file, and point its boot assertion at the build branch and the spec above. Record the frame approval for the build branch, because the owner has already approved the design.
+- The time estimate given to the owner was about one working session (4–6 hours of agent time) plus the owner's Chrome check.
+
+Build order after Phase 3: Phase 4b (global colour and font swap, whole-page scope) comes next. Confirm with the owner before starting it. An MCP server and a Claude skill come in a later phase. Agentation is licensed PolyForm Shield, so copy no code from it, only general ideas.
+
+## Open items (as of 2026-12-15)
 
 - **Owner QA in Chrome** of Copy UI: README steps 54–69, using `test-pages/component-prompt.html`. Copy UI starts collapsed, so press **Show** first.
-- **Firefox QA** is deferred for Phase 4a, panel boxes, gradient contrast and Copy UI: README steps 43, 47, 53 and 69, plus the 4a steps.
+- **Firefox QA** is deferred until the Chrome product is complete (see "Chrome first"). Pending Firefox steps: README 43, 47, 53 and 69, plus the 4a steps.
 - **Hover wait:** after an element click, Copy UI waits until the pointer leaves the element before capturing, so the page's hover styles are not copied. Claude made this choice, not the owner. Ask whether it feels clumsy.
 - **Owner decision pending:** whole-page capture has no total size limit, only a limit per section. 5,285 elements froze the page for about 0.6 s, and the suggestion is to leave it.
 - **Untested in a browser:** the strict-CSP error path. Chrome still allows the `srcdoc` frame under `frame-src 'none'`.
