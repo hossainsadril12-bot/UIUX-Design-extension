@@ -51,7 +51,7 @@ Each value can be copied, highlighted on the page, and the whole scan can be cop
    - the **Copy as CSS variables** button.
 4. Cancel stops the scan after the current chunk and shows the partial results with the note "Scan cancelled: partial results". Rescan runs a full scan again and replaces the results.
 5. Switching back to the Element tab keeps the scan results until the panel closes. Closing the panel discards them.
-6. Opening the Page tab stops inspect mode (as `Esc` does). Pressing `I` or `M` while on the Page tab switches to the Element tab and starts that mode.
+6. Opening the Page tab stops inspect mode (as `Esc` does). Pressing `I` while on the Page tab switches to the Element tab and starts inspect mode. `M` does nothing on the Page tab, because measuring needs a locked element.
 
 ## Scan
 
