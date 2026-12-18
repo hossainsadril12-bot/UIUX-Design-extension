@@ -23,7 +23,7 @@ The owner is a UI/UX designer who vibe codes, so prefer common, AI-friendly patt
 | Task | Command |
 | --- | --- |
 | Install | `npm install` (runs `wxt prepare`) |
-| Tests | `npm test` (or `npx vitest run`); 725 tests on the Phase 3 build branch |
+| Tests | `npm test` (or `npx vitest run`); 732 tests |
 | Type check | `npm run compile` (or `npx tsc --noEmit`) |
 | Build | `npm run build` (Chrome) or `npm run build:firefox` |
 | Dev | `npm run dev` or `npm run dev:firefox` |
@@ -88,20 +88,15 @@ The owner uses the Spine plugin workflow:
 | Panel boxes | Colour and type boxes, four radius boxes, W/H size boxes, overlay hidden while editing, Copy styles | PR #2, 2026-12-13 |
 | Gradient contrast | Contrast over a gradient uses the lowest point | PR #3, 2026-12-13 |
 | 5 Copy UI | Selected element or whole page, copied as an AI prompt (HTML+CSS, React+Tailwind, React+CSS modules) or as code (HTML+CSS download, React+CSS modules) | PR #4, 2026-12-13 (`2b4f34e`) |
-| 3 Page scan | Page tab: palette (Accent, Text, Background, Border) with merged near-duplicates, type styles, spacing and radius scales, hover outlines, click to copy, contrast compare, Copy as CSS variables | PR pending |
+| 3 Page scan | Page tab: palette (Accent, Text, Background, Border) with merged near-duplicates, type styles, spacing and radius scales, hover outlines, click to copy, contrast compare, Copy as CSS variables | Merged directly without a PR, 2026-12-19 |
 
 **Chrome first (owner decision, 2026-12-15):** finish the whole product for Chrome before any Firefox work. Firefox QA and Firefox-only fixes wait until then. Keep the code Firefox-compatible (no Chrome-only API without a fallback), but run QA in Chrome only.
 
-## Current work: Phase 3 Page scan (built, in review)
+## Current work: none (Phase 3 merged)
 
-Phase 3 is built on branch `feat/phase-3-page-scan-build`. All 12 plan tasks are done.
+Phase 3 Page scan is merged (spec `docs/spine/specs/2026-12-15-phase-3-page-scan-design.md`, plan `docs/spine/plans/2026-12-15-phase-3-page-scan.md`). Its Chrome QA (README steps 70–83 on `test-pages/page-scan.html`) passed on 2026-12-19 after one fix: the scan now also reads the colours of `<html>` and `<body>`, where the page background usually sits.
 
-- Spec: `docs/spine/specs/2026-12-15-phase-3-page-scan-design.md`
-- Plan: `docs/spine/plans/2026-12-15-phase-3-page-scan.md`
-- QA page: `test-pages/page-scan.html`, with README steps 70–83.
-- Next steps: whole-branch review, Chrome QA (README steps 70–83), a PR, and a merge after the owner's OK.
-
-Build order after Phase 3: Phase 4b (global colour and font swap, whole-page scope) comes next. Confirm with the owner before starting it. An MCP server and a Claude skill come in a later phase. Agentation is licensed PolyForm Shield, so copy no code from it, only general ideas.
+Next: Phase 4b (global colour and font swap, whole-page scope) comes next. Confirm with the owner before starting it. An MCP server and a Claude skill come in a later phase. Agentation is licensed PolyForm Shield, so copy no code from it, only general ideas.
 
 ## Open items (as of 2026-12-15)
 
