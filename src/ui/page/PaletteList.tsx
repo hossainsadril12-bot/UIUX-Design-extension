@@ -20,7 +20,7 @@ export interface PaletteListProps {
 }
 
 const dot = (c: RGBA) => (
-  <span className="inline-block h-4 w-4 shrink-0 rounded border border-black/10 dark:border-white/15" style={{ background: formatAs(c, 'rgb') }} />
+  <span className="inline-block h-4 w-4 shrink-0 rounded border border-neutral-300 dark:border-white/15" style={{ background: formatAs(c, 'rgb') }} />
 );
 
 export function PaletteList({ palette, format, mergeDeltaE, onMergeDeltaE, onHighlight, selectedKeys, onToggleCompare }: PaletteListProps) {

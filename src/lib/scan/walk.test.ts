@@ -82,7 +82,29 @@ describe('runScan', () => {
     const doc = page('<div id="pixel-lens-host"><p>inside</p></div><p id="out">x</p>');
     const style = vi.fn(deps().style);
     await runScan(doc, deps({ style, skip: (el) => el.id === 'pixel-lens-host' }), now);
-    const read = style.mock.calls.map((c) => (c[0] as Element).id || (c[0] as Element).textContent);
+    const read = style.mock.calls
+      .map((c) => c[0] as Element)
+      .filter((el) => el !== doc.documentElement && el !== doc.body)
+      .map((el) => el.id || el.textContent);
     expect(read).toEqual(['out']);
+  });
+
+  it('keeps the page background from html and body, but only their colours', async () => {
+    const doc = page('<p id="p" data-style="color:rgb(1, 2, 3)">x</p>');
+    doc.body.setAttribute('data-style', 'background-color:rgb(255, 255, 255);margin-top:8px;border-top-left-radius:4px');
+    doc.documentElement.setAttribute('data-style', 'background-color:rgb(250, 250, 250)');
+    try {
+      const result = await runScan(doc, deps(), now);
+      expect(result.entries.map((e) => e.element)).toEqual([doc.documentElement, doc.body, doc.getElementById('p')]);
+      const bodyValues = result.entries[1]!.values;
+      expect(bodyValues.colors).toEqual([{ role: 'background', color: { r: 255, g: 255, b: 255, a: 1 } }]);
+      expect(bodyValues.spacing).toEqual([]);
+      expect(bodyValues.radius).toEqual([]);
+      expect(bodyValues.text).toBeNull();
+      expect(result.total).toBe(1);
+    } finally {
+      doc.body.removeAttribute('data-style');
+      doc.documentElement.removeAttribute('data-style');
+    }
   });
 });

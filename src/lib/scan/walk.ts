@@ -33,6 +33,23 @@ const parentOf = (el: Element): Element | null =>
 const hasValues = (v: ElementValues) =>
   v.colors.length > 0 || v.text !== null || v.spacing.length > 0 || v.radius.length > 0;
 
+/**
+ * The page background usually sits on <html> or <body>, which the walk below does not
+ * visit. Keep only their colours: body's default margin and the like are not design values.
+ */
+function pageCanvasEntries(doc: Document, deps: ScanDeps): ScanEntry[] {
+  const out: ScanEntry[] = [];
+  for (const el of [doc.documentElement, doc.body]) {
+    if (!el) continue;
+    const style = deps.style(el);
+    if (style.getPropertyValue('display').trim() === 'none') continue;
+    const values = collectElement(el, style, deps.size(el), deps.renderedFamily);
+    if (!values || values.colors.length === 0) continue;
+    out.push({ element: el, values: { ...values, text: null, spacing: [], radius: [] } });
+  }
+  return out;
+}
+
 export async function runScan(doc: Document, deps: ScanDeps, options: ScanOptions = {}): Promise<ScanResult> {
   const chunkSize = options.chunkSize ?? CHUNK_SIZE;
   const onProgress = options.onProgress ?? (() => {});
@@ -41,7 +58,7 @@ export async function runScan(doc: Document, deps: ScanDeps, options: ScanOption
 
   const targets = doc.body ? listTargets(doc.body, deps.skip) : [];
   const total = targets.length;
-  const entries: ScanEntry[] = [];
+  const entries: ScanEntry[] = pageCanvasEntries(doc, deps);
   const hidden = new Set<Element>();
   let done = 0;
   let cancelled = false;
