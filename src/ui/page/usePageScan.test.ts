@@ -63,6 +63,36 @@ describe('usePageScan', () => {
     expect(hook.current.data!.result.entries).toHaveLength(2);
   });
 
+  it('recovers to idle when a scan rejects and lets start run again', async () => {
+    const scan = vi.fn().mockRejectedValueOnce(new Error('boom')).mockResolvedValue(result());
+    const { result: hook } = renderHook(() => usePageScan(host, { scan, makeDeps }));
+    act(() => hook.current.start());
+    await waitFor(() => expect(hook.current.status).toBe('idle'));
+    act(() => hook.current.start());
+    await waitFor(() => expect(hook.current.status).toBe('done'));
+    expect(scan).toHaveBeenCalledTimes(2);
+  });
+
+  it('recovers when makeDeps throws synchronously', async () => {
+    const bad = vi.fn().mockImplementationOnce(() => { throw new Error('deps'); }).mockImplementation(makeDeps);
+    const scan = vi.fn(() => Promise.resolve(result()));
+    const { result: hook } = renderHook(() => usePageScan(host, { scan, makeDeps: bad }));
+    act(() => hook.current.start());
+    expect(hook.current.status).toBe('idle');
+    act(() => hook.current.start());
+    await waitFor(() => expect(hook.current.status).toBe('done'));
+  });
+
+  it('ignores an invalid merge value', async () => {
+    saved.writes.length = 0;
+    const { result: hook } = renderHook(() => usePageScan(host, { scan: vi.fn(), makeDeps }));
+    await waitFor(() => expect(hook.current.mergeDeltaE).toBe(3));
+    act(() => hook.current.setMergeDeltaE(Number.NaN));
+    act(() => hook.current.setMergeDeltaE(99));
+    expect(hook.current.mergeDeltaE).toBe(3);
+    expect(saved.writes).toEqual([]);
+  });
+
   it('ignores start while a scan is running and clears old data on rescan', async () => {
     let finish: (r: ScanResult) => void = () => {};
     const scan = vi.fn(() => new Promise<ScanResult>((resolve) => (finish = resolve)));

@@ -50,6 +50,7 @@ export function usePageScan(
 
   useEffect(() => {
     mounted.current = true;
+    cancelled.current = false;
     void mergeDeltaEItem.getValue().then((v) => {
       if (mounted.current && isMergeDeltaE(v)) setMerge(v);
     }, ignoreStorageError);
@@ -66,10 +67,21 @@ export function usePageScan(
     setData(null);
     setProgress({ done: 0, total: 0 });
     setStatus('scanning');
-    void scan(document, makeDeps(document, host), {
-      onProgress: (p) => mounted.current && setProgress(p),
-      isCancelled: () => cancelled.current,
-    }).then((result) => {
+    const fail = () => {
+      running.current = false;
+      if (mounted.current) setStatus('idle');
+    };
+    let pending: Promise<ScanResult>;
+    try {
+      pending = scan(document, makeDeps(document, host), {
+        onProgress: (p) => mounted.current && setProgress(p),
+        isCancelled: () => cancelled.current,
+      });
+    } catch {
+      fail();
+      return;
+    }
+    void pending.then((result) => {
       running.current = false;
       if (!mounted.current) return;
       const rootStyle = getComputedStyle(document.documentElement);
@@ -82,7 +94,7 @@ export function usePageScan(
         radius: buildScale(result.entries, 'radius'),
       });
       setStatus(result.cancelled ? 'cancelled' : 'done');
-    });
+    }).catch(fail);
   }, [scan, makeDeps, host]);
 
   const cancel = useCallback(() => {
@@ -90,6 +102,7 @@ export function usePageScan(
   }, []);
 
   const setMergeDeltaE = useCallback((value: number) => {
+    if (!isMergeDeltaE(value)) return;
     setMerge(value);
     void mergeDeltaEItem.setValue(value).catch(ignoreStorageError);
   }, []);
