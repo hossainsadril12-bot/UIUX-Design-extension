@@ -13,6 +13,7 @@ vi.mock('../lib/theme', () => ({
   },
   promptTargetItem: { getValue: () => stored(() => 'html-css'), setValue: () => stored(() => undefined) },
   codeFormatItem: { getValue: () => stored(() => 'html-css'), setValue: () => stored(() => undefined) },
+  mergeDeltaEItem: { getValue: () => stored(() => 2), setValue: () => stored(() => undefined) },
 }));
 
 const capture = vi.hoisted(() => ({
