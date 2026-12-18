@@ -9,9 +9,13 @@ import { Details, elementId } from './Details';
 import { ColorDrawer, type EditableColorRole } from './drawers/ColorDrawer';
 import { useSameStyle, type Scope } from './drawers/Drawer';
 import { TypographyDrawer, type TypeProp } from './drawers/TypographyDrawer';
+import { HighlightOverlay } from './HighlightOverlay';
 import { Overlay } from './Overlay';
+import { PageTab } from './page/PageTab';
+import { usePageScan } from './page/usePageScan';
 import { Panel } from './Panel';
 import { PanelFooter } from './PanelFooter';
+import { PanelTabs, type PanelTab } from './PanelTabs';
 import { CopyUISection } from './sections/CopyUISection';
 import { PickerSection } from './sections/PickerSection';
 import { useInspector } from './useInspector';
@@ -43,6 +47,12 @@ export function App({ host, edits, onClose }: AppProps) {
   const typeScope: Scope = typeScopeState.element === selected ? typeScopeState.scope : 'this';
   const setTypeScope = (scope: Scope) => setTypeScopeState({ element: selected, scope });
   const typeSame = useSameStyle(selected, 'text', host);
+
+  // Not saved: the panel always opens on the Element tab. The scan lives here so its results
+  // survive tab switches and are dropped with the panel.
+  const [tab, setTab] = useState<PanelTab>('element');
+  const pageScan = usePageScan(host);
+  const [highlight, setHighlight] = useState<readonly Element[] | null>(null);
 
   const [measuring, setMeasuring] = useState(false);
   const [altHeld, setAltHeld] = useState(false);
@@ -107,6 +117,11 @@ export function App({ host, edits, onClose }: AppProps) {
     setDrawer(null);
   }, [selected, inspecting]);
 
+  // Outlines never stay on the page after leaving the Page tab.
+  useEffect(() => {
+    if (tab !== 'page') setHighlight(null);
+  }, [tab]);
+
   // Forget a scope chosen for another element, so coming back to it starts on 'this' too.
   useEffect(() => {
     setTypeScopeState((s) => (s.element === selected ? s : { element: null, scope: 'this' }));
@@ -161,7 +176,12 @@ export function App({ host, edits, onClose }: AppProps) {
       } else if (action === 'peek-before') {
         setPeek(true);
       } else if (action === 'toggle-inspect') {
-        setInspecting((v) => !v);
+        if (tab === 'page') {
+          setTab('element');
+          setInspecting(true);
+        } else {
+          setInspecting((v) => !v);
+        }
       } else if (action === 'toggle-measure') {
         setMeasuring((v) => !v);
       } else if (selected) {
@@ -171,11 +191,28 @@ export function App({ host, edits, onClose }: AppProps) {
     };
     window.addEventListener('keydown', onKey, true);
     return () => window.removeEventListener('keydown', onKey, true);
-  }, [inspecting, measuring, host, selected, onClose, setSelected, mode, cancel, drawer]);
+  }, [inspecting, measuring, host, selected, onClose, setSelected, mode, cancel, drawer, tab]);
 
   const changeColorFormat = (format: ColorFormat) => {
     setColorFormat(format);
     void colorFormatItem.setValue(format).catch(ignoreStorageError);
+  };
+
+  const changeTab = (next: PanelTab) => {
+    setTab(next);
+    if (next === 'page') {
+      setInspecting(false);
+      setDrawer(null);
+    }
+  };
+
+  const toggleInspect = () => {
+    if (tab === 'page') {
+      setTab('element');
+      setInspecting(true);
+    } else {
+      setInspecting((v) => !v);
+    }
   };
 
   const toggleTheme = () => {
@@ -227,6 +264,7 @@ export function App({ host, edits, onClose }: AppProps) {
         {drawerNode === null && !pointerOnPanel && !fieldFocused && (
           <Overlay hovered={hovered} selected={selected} measureTo={measureTo} editVersion={editVersion} />
         )}
+        <HighlightOverlay elements={tab === 'page' ? highlight : null} />
         {mode === 'awaiting-click' && (
           <div
             aria-label="Click to sample a pixel"
@@ -250,29 +288,36 @@ export function App({ host, edits, onClose }: AppProps) {
             inspecting={inspecting}
             measuring={measuring}
             before={before}
-            onToggleInspect={() => setInspecting((v) => !v)}
+            onToggleInspect={toggleInspect}
             onToggleBefore={() => setBeforeToggle((v) => !v)}
             onClose={onClose}
             footer={<PanelFooter edits={edits} selected={selected} locked={before} />}
             drawer={drawerNode}
           >
-            <PickerSection picked={picked} mode={mode} onPick={() => void start()} />
-            <Details
-              hovered={hovered}
-              selected={selected}
-              onSelect={setSelected}
-              edits={edits}
-              editVersion={editVersion}
-              locked={before}
-              onOpenFont={() => selected && setDrawer({ kind: 'typography', focus: 'font-family', element: selected })}
-              typeScope={typeScope}
-              onTypeScope={setTypeScope}
-              typeSame={typeSame}
-              onEditColor={(role) => selected && setDrawer({ kind: 'color', role, element: selected })}
-              colorFormat={colorFormat}
-              onColorFormat={changeColorFormat}
-            />
-            <CopyUISection selected={selected} host={host} editVersion={editVersion} />
+            <PanelTabs tab={tab} onTab={changeTab} />
+            {tab === 'element' ? (
+              <>
+              <PickerSection picked={picked} mode={mode} onPick={() => void start()} />
+              <Details
+                hovered={hovered}
+                selected={selected}
+                onSelect={setSelected}
+                edits={edits}
+                editVersion={editVersion}
+                locked={before}
+                onOpenFont={() => selected && setDrawer({ kind: 'typography', focus: 'font-family', element: selected })}
+                typeScope={typeScope}
+                onTypeScope={setTypeScope}
+                typeSame={typeSame}
+                onEditColor={(role) => selected && setDrawer({ kind: 'color', role, element: selected })}
+                colorFormat={colorFormat}
+                onColorFormat={changeColorFormat}
+              />
+              <CopyUISection selected={selected} host={host} editVersion={editVersion} />
+              </>
+            ) : (
+              <PageTab scan={pageScan} colorFormat={colorFormat} onColorFormat={changeColorFormat} onHighlight={setHighlight} />
+            )}
           </Panel>
         </div>
       </div>
