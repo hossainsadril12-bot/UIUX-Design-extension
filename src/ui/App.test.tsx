@@ -38,11 +38,12 @@ vi.mock('../lib/match', async (orig) => {
   return { ...real, findSameStyle: vi.fn(real.findSameStyle) };
 });
 
-const scanEl = vi.hoisted(() => ({ el: null as Element | null }));
+const scanEl = vi.hoisted(() => ({ el: null as Element | null, value: null as { el: Element; scan: unknown } | null }));
 vi.mock('./page/usePageScan', () => ({
   usePageScan: () => {
     const el = scanEl.el!;
-    return {
+    if (scanEl.value && scanEl.value.el === el) return scanEl.value.scan;
+    const scan = {
       status: 'done',
       progress: { done: 1, total: 1 },
       data: {
@@ -59,6 +60,8 @@ vi.mock('./page/usePageScan', () => ({
       start: () => {},
       cancel: () => {},
     };
+    scanEl.value = { el, scan };
+    return scan;
   },
 }));
 
@@ -920,6 +923,14 @@ describe('App Element / Page tabs', () => {
     expect(screen.queryAllByTestId('scan-outline')).toHaveLength(0);
     fireEvent.click(screen.getByRole('tab', { name: 'Page' }));
     expect(screen.queryAllByTestId('scan-outline')).toHaveLength(0);
+  });
+
+  it('does not draw the inspect overlay on the Page tab for a locked selection', async () => {
+    await open();
+    selectPageEl();
+    expect(screen.getByText('0 × 0')).toBeTruthy();
+    fireEvent.click(screen.getByRole('tab', { name: 'Page' }));
+    expect(screen.queryByText('0 × 0')).toBeNull();
   });
 
   it('an untrusted tab click does not switch tabs', async () => {

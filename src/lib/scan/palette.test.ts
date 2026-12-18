@@ -38,6 +38,18 @@ describe('aggregateColors', () => {
 });
 
 describe('buildPalette', () => {
+  it('builds with 130,000 elements for one colourful colour in one role', () => {
+    const big = Array.from({ length: 130000 }, () => ({}) as Element);
+    const usage = {
+      color: BLUE,
+      key: '#2563eb',
+      counts: { text: 0, background: 130000, border: 0, shadow: 0 },
+      elements: { text: [], background: big, border: [], shadow: [] },
+    };
+    const p = buildPalette([usage], { mergeDeltaE: 0, varNames: new Map() });
+    expect(p.accent[0]!.elements).toHaveLength(130000);
+  });
+
   const usages = aggregateColors(entries);
 
   it('puts colourful colours in accent and neutrals in their roles, without neutral shadows', () => {

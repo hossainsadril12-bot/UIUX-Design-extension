@@ -261,7 +261,7 @@ export function App({ host, edits, onClose }: AppProps) {
     >
       <div className="pointer-events-none fixed inset-0 z-[2147483647]">
         {/* While editing (drawer open, pointer on the panel or a field focused), hide the inspect overlay. */}
-        {drawerNode === null && !pointerOnPanel && !fieldFocused && (
+        {tab === 'element' && drawerNode === null && !pointerOnPanel && !fieldFocused && (
           <Overlay hovered={hovered} selected={selected} measureTo={measureTo} editVersion={editVersion} />
         )}
         <HighlightOverlay elements={tab === 'page' ? highlight : null} />

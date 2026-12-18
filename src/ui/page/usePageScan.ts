@@ -11,7 +11,7 @@ import { runScan } from '../../lib/scan/walk';
 
 const ignoreStorageError = () => {};
 
-export type ScanStatus = 'idle' | 'scanning' | 'done' | 'cancelled';
+export type ScanStatus = 'idle' | 'scanning' | 'done' | 'cancelled' | 'error';
 
 export interface PageScanData {
   result: ScanResult;
@@ -67,9 +67,10 @@ export function usePageScan(
     setData(null);
     setProgress({ done: 0, total: 0 });
     setStatus('scanning');
-    const fail = () => {
+    const fail = (err: unknown) => {
       running.current = false;
-      if (mounted.current) setStatus('idle');
+      console.warn('[Pixel Lens] page scan failed', err);
+      if (mounted.current) setStatus('error');
     };
     let pending: Promise<ScanResult>;
     try {
@@ -77,8 +78,8 @@ export function usePageScan(
         onProgress: (p) => mounted.current && setProgress(p),
         isCancelled: () => cancelled.current,
       });
-    } catch {
-      fail();
+    } catch (err) {
+      fail(err);
       return;
     }
     void pending.then((result) => {

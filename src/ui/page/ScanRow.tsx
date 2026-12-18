@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { copyText } from '../../lib/clipboard';
 import { isTrusted } from '../../lib/trust';
 import { MAX_OUTLINES } from '../HighlightOverlay';
@@ -18,6 +18,29 @@ export interface ScanRowProps {
 export function ScanRow({ elements, copyValue, onHighlight, onShiftClick, selected, title, className, children }: ScanRowProps) {
   const [copied, setCopied] = useState(false);
   const [hovered, setHovered] = useState(false);
+  const hoveredRef = useRef(false);
+  const setHover = (value: boolean) => {
+    hoveredRef.current = value;
+    setHovered(value);
+  };
+  const first = useRef(true);
+  useEffect(() => {
+    if (first.current) {
+      first.current = false;
+      return;
+    }
+    if (hoveredRef.current) onHighlight(elements);
+    // Re-send only when the element list changes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [elements]);
+  useEffect(
+    () => () => {
+      if (hoveredRef.current) onHighlight(null);
+    },
+    // Cleanup on unmount only.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [],
+  );
   useEffect(() => {
     if (!copied) return;
     const timer = setTimeout(() => setCopied(false), 1200);
@@ -30,12 +53,12 @@ export function ScanRow({ elements, copyValue, onHighlight, onShiftClick, select
       title={title}
       onMouseEnter={(e) => {
         if (!isTrusted(e.nativeEvent)) return;
-        setHovered(true);
+        setHover(true);
         onHighlight(elements);
       }}
       onMouseLeave={(e) => {
         if (!isTrusted(e.nativeEvent)) return;
-        setHovered(false);
+        setHover(false);
         onHighlight(null);
       }}
       onClick={(e) => {

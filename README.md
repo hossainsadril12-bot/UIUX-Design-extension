@@ -189,7 +189,7 @@ Run each item on the test page in Chrome (`npm run dev`) and again in Firefox (`
 - [ ] 73. Set Merge ΔE to 0: `#2564ea` becomes its own row. Close and reopen the panel, open Page: Merge ΔE is still 0. Set it back to 2.
 - [ ] 74. Text shows `#111827` with `--ink`; Background shows `#ffffff` with `--surface`; Border shows `#e5e7eb` with `--line`. `#ff00ff`, `#00ff00` and `#ff0000` appear nowhere.
 - [ ] 75. Type styles list H1 `Arial 48/56 Bold`, H2 `Arial 24/32 Semibold` and the paragraph and list styles (the rendered family is whatever Arial resolves to on this machine).
-- [ ] 76. Spacing shows 4, 8, 12, 16 and 24 and no value from the 600px wrapper's auto margins. Radius shows 4, 8, 9999 and 50%.
+- [ ] 76. Spacing includes 4, 8, 12, 16 and 24 (the list's default padding adds 40) and no value from the 600px wrapper's auto margins. Radius shows 4, 8, 9999 and 50%.
 - [ ] 77. Hover the `#2563eb` row: every brand button is outlined on the page, also while the pointer stays on the panel. Hover a big-list type style: 300 outlines and "+N more".
 - [ ] 78. Click `#2563eb`: it copies `#2563eb`. Switch the format bar to RGB and click again: `rgb(37 99 235)` pastes. Click the H1 row: the CSS block pastes. Click the `16` chip: `16px` pastes.
 - [ ] 79. Shift-click `#2563eb`, then `#ffffff`: the Contrast box shows `5.17 : 1`, AA pass, AA large pass, AAA fail. Press Swap, then ×.

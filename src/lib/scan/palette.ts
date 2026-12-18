@@ -83,7 +83,7 @@ function membersFor(group: PaletteGroup, usages: readonly ColorUsage[]): Member[
       for (const role of ROLES) {
         if (usage.counts[role] > 0) roleCounts[role] = usage.counts[role];
         count += usage.counts[role];
-        elements.push(...usage.elements[role]);
+        for (const el of usage.elements[role]) elements.push(el);
       }
       out.push({ usage, count, elements, roleCounts });
     } else {

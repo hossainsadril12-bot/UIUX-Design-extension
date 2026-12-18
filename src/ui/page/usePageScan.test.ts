@@ -63,11 +63,14 @@ describe('usePageScan', () => {
     expect(hook.current.data!.result.entries).toHaveLength(2);
   });
 
-  it('recovers to idle when a scan rejects and lets start run again', async () => {
+  it('goes to error when a scan rejects and lets start run again', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     const scan = vi.fn().mockRejectedValueOnce(new Error('boom')).mockResolvedValue(result());
     const { result: hook } = renderHook(() => usePageScan(host, { scan, makeDeps }));
     act(() => hook.current.start());
-    await waitFor(() => expect(hook.current.status).toBe('idle'));
+    await waitFor(() => expect(hook.current.status).toBe('error'));
+    expect(warn).toHaveBeenCalledWith('[Pixel Lens] page scan failed', expect.any(Error));
+    warn.mockRestore();
     act(() => hook.current.start());
     await waitFor(() => expect(hook.current.status).toBe('done'));
     expect(scan).toHaveBeenCalledTimes(2);
@@ -77,8 +80,10 @@ describe('usePageScan', () => {
     const bad = vi.fn().mockImplementationOnce(() => { throw new Error('deps'); }).mockImplementation(makeDeps);
     const scan = vi.fn(() => Promise.resolve(result()));
     const { result: hook } = renderHook(() => usePageScan(host, { scan, makeDeps: bad }));
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     act(() => hook.current.start());
-    expect(hook.current.status).toBe('idle');
+    expect(hook.current.status).toBe('error');
+    warn.mockRestore();
     act(() => hook.current.start());
     await waitFor(() => expect(hook.current.status).toBe('done'));
   });

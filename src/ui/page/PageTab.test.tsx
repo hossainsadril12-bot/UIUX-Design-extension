@@ -57,6 +57,49 @@ describe('PageTab', () => {
     expect(scanning.cancel).toHaveBeenCalled();
   });
 
+  it('shows the error view with a Rescan button', () => {
+    const scan = scanOf({ status: 'error', data: null, palette: null });
+    renderTab(scan);
+    expect(screen.getByText('Could not scan this page.')).toBeTruthy();
+    expect(screen.queryByText(/Scanning page/)).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Cancel' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Rescan' }));
+    expect(scan.start).toHaveBeenCalledTimes(1);
+  });
+
+  it('ignores an untrusted Rescan in the error view', () => {
+    vi.mocked(isTrusted).mockReturnValue(false);
+    const scan = scanOf({ status: 'error', data: null, palette: null });
+    renderTab(scan);
+    fireEvent.click(screen.getByRole('button', { name: 'Rescan' }));
+    expect(scan.start).not.toHaveBeenCalled();
+  });
+
+  it('clears the highlight when a hovered row unmounts', () => {
+    const onHighlight = vi.fn();
+    const view = renderTab(scanOf(), onHighlight);
+    fireEvent.mouseEnter(screen.getByRole('button', { name: /#2563eb/ }));
+    onHighlight.mockClear();
+    view.rerender(
+      <PageTab scan={scanOf({ palette: { accent: [], text: [], background: [], border: [] } })} colorFormat="hex" onColorFormat={vi.fn()} onHighlight={onHighlight} host="example.com" today={() => '2026-12-15'} />,
+    );
+    expect(onHighlight).toHaveBeenCalledWith(null);
+  });
+
+  it('re-highlights the new elements when a hovered row gets a new list', () => {
+    const onHighlight = vi.fn();
+    const view = renderTab(scanOf(), onHighlight);
+    fireEvent.mouseEnter(screen.getByRole('button', { name: /^8\b/ }));
+    onHighlight.mockClear();
+    const next = scanOf();
+    const only = [entries[1]!.element];
+    next.data!.spacing = [{ value: '8px', count: 1, elements: only }, ...next.data!.spacing.slice(1)];
+    view.rerender(
+      <PageTab scan={next} colorFormat="hex" onColorFormat={vi.fn()} onHighlight={onHighlight} host="example.com" today={() => '2026-12-15'} />,
+    );
+    expect(onHighlight).toHaveBeenLastCalledWith(only);
+  });
+
   it('shows the status line and Rescan', () => {
     const scan = scanOf();
     renderTab(scan);

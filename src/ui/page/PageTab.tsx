@@ -58,6 +58,25 @@ export function PageTab({ scan, colorFormat, onColorFormat, onHighlight, host, t
       return [...prev, { key, color }].slice(-2);
     });
 
+  if (status === 'error') {
+    return (
+      <div className="flex flex-col gap-2 p-3 text-[11px] text-neutral-700 dark:text-neutral-300">
+        <div>Could not scan this page.</div>
+        <div>
+          <button
+            type="button"
+            className={btn}
+            onClick={(e) => {
+              if (isTrusted(e.nativeEvent)) start();
+            }}
+          >
+            Rescan
+          </button>
+        </div>
+      </div>
+    );
+  }
+
   if (status === 'scanning' || (status === 'idle' && !scan.data)) {
     const { done, total } = scan.progress;
     return (
