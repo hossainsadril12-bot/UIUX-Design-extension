@@ -88,6 +88,18 @@ The **Copy UI** section turns part of a page into a prompt for an AI, or into co
 
 The manual QA page for this phase is `test-pages/component-prompt.html` (`http://localhost:4321/component-prompt`). It loads Inter from Google Fonts, which is also its unreadable cross-origin stylesheet.
 
+## Page scan (Phase 3)
+
+The panel has two tabs: **Element** (everything above) and **Page**. It always opens on Element. Page scans every rendered element once when you open it, with a progress bar, a Cancel button and a Rescan button.
+
+- Palette: Accent (colourful colours from any role) plus Text, Background and Border, with CSS variable names. Near-duplicates merge at the Merge ΔE value (default 2, 0 turns it off, saved); the chevron on a row lists the merged variants.
+- Type styles, Spacing and Radius: one row per style or value, with usage counts. Auto-centring margins are not counted.
+- Hover a row to outline the matching elements on the page (at most 300, then "+N more"). Click a value to copy it. Shift-click two colours to compare their contrast.
+- Copy as CSS variables copies one `:root` block with the palette, type styles, spacing and radius.
+- Hidden elements (`display: none`, `visibility: hidden`, `opacity: 0`) add nothing. The scan makes no network requests.
+
+The manual QA page for this phase is `test-pages/page-scan.html` (`http://localhost:4321/page-scan`).
+
 ## Manual QA checklist
 
 Run each item on the test page in Chrome (`npm run dev`) and again in Firefox (`npm run dev:firefox`). In Firefox, grant all-sites access first. Record pass or fail per browser.
@@ -171,6 +183,20 @@ Run each item on the test page in Chrome (`npm run dev`) and again in Firefox (`
 - [ ] 67. Repeat 54–56 in the light theme: the scope buttons, tabs, dropdowns and confirmation are readable.
 - [ ] 68. On a page where capture fails (for example a site with a strict Content-Security-Policy), open Copy UI and select an element: the section shows "Could not capture this page." within about 2 seconds, never an endless "Capturing…". Hide the section and nothing is captured again until it is shown.
 - [ ] 69. Repeat 54–63 in Firefox (each download saves the named file).
+- [ ] 70. On `test-pages/page-scan.html`, open the panel: it opens on the Element tab. Click Page: "Scanning page…" shows with a moving bar, and the page still scrolls during the scan.
+- [ ] 71. Click Rescan, then Cancel at once: "Scan cancelled: partial results" shows with partial counts. Click Rescan and let it finish.
+- [ ] 72. Accent shows `#2563eb` with `--brand` first, and `#f97316`. Open the chevron on `#2563eb`: `#2564ea` is a variant with ΔE below 1.
+- [ ] 73. Set Merge ΔE to 0: `#2564ea` becomes its own row. Close and reopen the panel, open Page: Merge ΔE is still 0. Set it back to 2.
+- [ ] 74. Text shows `#111827` with `--ink`; Background shows `#ffffff` with `--surface`; Border shows `#e5e7eb` with `--line`. `#ff00ff`, `#00ff00` and `#ff0000` appear nowhere.
+- [ ] 75. Type styles list H1 `Arial 48/56 Bold`, H2 `Arial 24/32 Semibold` and the paragraph and list styles (the rendered family is whatever Arial resolves to on this machine).
+- [ ] 76. Spacing shows 4, 8, 12, 16 and 24 and no value from the 600px wrapper's auto margins. Radius shows 4, 8, 9999 and 50%.
+- [ ] 77. Hover the `#2563eb` row: every brand button is outlined on the page, also while the pointer stays on the panel. Hover a big-list type style: 300 outlines and "+N more".
+- [ ] 78. Click `#2563eb`: it copies `#2563eb`. Switch the format bar to RGB and click again: `rgb(37 99 235)` pastes. Click the H1 row: the CSS block pastes. Click the `16` chip: `16px` pastes.
+- [ ] 79. Shift-click `#2563eb`, then `#ffffff`: the Contrast box shows `5.17 : 1`, AA pass, AA large pass, AAA fail. Press Swap, then ×.
+- [ ] 80. Copy as CSS variables and paste: a `:root` block with the `localhost` comment, `--accent-1: #2563eb;`, `--font-h1-size: 48px;`, `--space-1: 4px;` and `--radius-1: 4px;`.
+- [ ] 81. Press `I` on the Page tab: the panel returns to the Element tab with inspect on. Press `Esc` twice: the panel closes as before.
+- [ ] 82. Repeat 70, 72 and 77 in the light theme: tabs, rows, chips and the Contrast box are readable.
+- [ ] 83. On a large real site (for example a news home page), the scan finishes, the page stays responsive, and Rescan after scrolling adds newly loaded content.
 
 ## Known limits
 

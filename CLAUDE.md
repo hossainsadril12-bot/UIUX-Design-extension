@@ -23,14 +23,14 @@ The owner is a UI/UX designer who vibe codes, so prefer common, AI-friendly patt
 | Task | Command |
 | --- | --- |
 | Install | `npm install` (runs `wxt prepare`) |
-| Tests | `npm test` (or `npx vitest run`); 652 tests at the last merge |
+| Tests | `npm test` (or `npx vitest run`); 725 tests on the Phase 3 build branch |
 | Type check | `npm run compile` (or `npx tsc --noEmit`) |
 | Build | `npm run build` (Chrome) or `npm run build:firefox` |
 | Dev | `npm run dev` or `npm run dev:firefox` |
 
 **Load in Chrome:** open `chrome://extensions`, turn on Developer mode, choose "Load unpacked" and pick `.output/chrome-mv3`. Refresh open tabs after loading or reloading. If the extension "does nothing", the cause is almost always a missing tab refresh or the wrong folder.
 
-**Manual QA pages:** `test-pages/` holds `demo.html`, `component-prompt.html` and others. The README's way to serve them is `npx --yes serve test-pages -l 4321`, then open http://localhost:4321/component-prompt. As an alternative, run `python -m http.server 5173 --bind 127.0.0.1` from inside `test-pages` and open http://127.0.0.1:5173/component-prompt.html. The QA checklist is in `README.md`, steps 1–69.
+**Manual QA pages:** `test-pages/` holds `demo.html`, `component-prompt.html` and others. The README's way to serve them is `npx --yes serve test-pages -l 4321`, then open http://localhost:4321/component-prompt. As an alternative, run `python -m http.server 5173 --bind 127.0.0.1` from inside `test-pages` and open http://127.0.0.1:5173/component-prompt.html. The QA checklist is in `README.md`, steps 1–83.
 
 ## Code layout
 
@@ -88,20 +88,18 @@ The owner uses the Spine plugin workflow:
 | Panel boxes | Colour and type boxes, four radius boxes, W/H size boxes, overlay hidden while editing, Copy styles | PR #2, 2026-12-13 |
 | Gradient contrast | Contrast over a gradient uses the lowest point | PR #3, 2026-12-13 |
 | 5 Copy UI | Selected element or whole page, copied as an AI prompt (HTML+CSS, React+Tailwind, React+CSS modules) or as code (HTML+CSS download, React+CSS modules) | PR #4, 2026-12-13 (`2b4f34e`) |
+| 3 Page scan | Page tab: palette (Accent, Text, Background, Border) with merged near-duplicates, type styles, spacing and radius scales, hover outlines, click to copy, contrast compare, Copy as CSS variables | PR pending |
 
 **Chrome first (owner decision, 2026-12-15):** finish the whole product for Chrome before any Firefox work. Firefox QA and Firefox-only fixes wait until then. Keep the code Firefox-compatible (no Chrome-only API without a fallback), but run QA in Chrome only.
 
-## Current work: Phase 3 Page scan (ready to build)
+## Current work: Phase 3 Page scan (built, in review)
 
-Framing is done and the owner approved the spec, the plan and the wireframe on 2026-12-15 (PR #6). Do not re-frame or re-ask these decisions.
+Phase 3 is built on branch `feat/phase-3-page-scan-build`. All 12 plan tasks are done.
 
 - Spec: `docs/spine/specs/2026-12-15-phase-3-page-scan-design.md`
-- Plan: `docs/spine/plans/2026-12-15-phase-3-page-scan.md` (12 tasks, test-first, with the exact code and tests)
-- Wireframe: https://claude.ai/artifact/33NhDzrr2GEbWd6PfhC2Gb
-- Summary: a new **Page** tab beside the existing sections (now the **Element** tab). It scans every rendered element and shows the palette (Accent = colourful colours from any role, plus neutral Text / Background / Border; near-duplicates merged at ΔE2000 < 2, adjustable), type styles, and spacing and radius scales. Hovering a row outlines the matching elements, clicking copies the value, shift-clicking two colours compares their contrast, and one button copies everything as CSS variables.
-- Next step: build it with the subagent build (one implementer per task, a review after each task), on a fresh branch from `main` such as `feat/phase-3-page-scan-build`. Then do the whole-branch review, Chrome QA (README steps 70–83, added by Task 12), a PR and a merge after the owner's OK.
-- On a new machine, `.spine/` is missing. Recreate `.spine/config.md` with the same stack and conventions as this file, and point its boot assertion at the build branch and the spec above. Record the frame approval for the build branch, because the owner has already approved the design.
-- The time estimate given to the owner was about one working session (4–6 hours of agent time) plus the owner's Chrome check.
+- Plan: `docs/spine/plans/2026-12-15-phase-3-page-scan.md`
+- QA page: `test-pages/page-scan.html`, with README steps 70–83.
+- Next steps: whole-branch review, Chrome QA (README steps 70–83), a PR, and a merge after the owner's OK.
 
 Build order after Phase 3: Phase 4b (global colour and font swap, whole-page scope) comes next. Confirm with the owner before starting it. An MCP server and a Claude skill come in a later phase. Agentation is licensed PolyForm Shield, so copy no code from it, only general ideas.
 
