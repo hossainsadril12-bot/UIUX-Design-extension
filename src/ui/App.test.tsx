@@ -13,6 +13,7 @@ vi.mock('../lib/theme', () => ({
   },
   promptTargetItem: { getValue: () => stored(() => 'html-css'), setValue: () => stored(() => undefined) },
   codeFormatItem: { getValue: () => stored(() => 'html-css'), setValue: () => stored(() => undefined) },
+  mergeDeltaEItem: { getValue: () => stored(() => 2), setValue: () => stored(() => undefined) },
 }));
 
 const capture = vi.hoisted(() => ({
@@ -36,6 +37,33 @@ vi.mock('../lib/match', async (orig) => {
   const real = await orig<typeof import('../lib/match')>();
   return { ...real, findSameStyle: vi.fn(real.findSameStyle) };
 });
+
+const scanEl = vi.hoisted(() => ({ el: null as Element | null, value: null as { el: Element; scan: unknown } | null }));
+vi.mock('./page/usePageScan', () => ({
+  usePageScan: () => {
+    const el = scanEl.el!;
+    if (scanEl.value && scanEl.value.el === el) return scanEl.value.scan;
+    const scan = {
+      status: 'done',
+      progress: { done: 1, total: 1 },
+      data: {
+        result: { entries: [], done: 1, total: 1, cancelled: false, finishedAt: Date.now() },
+        usages: [],
+        varNames: new Map(),
+        typeStyles: [],
+        spacing: [{ value: '8px', count: 1, elements: [el] }],
+        radius: [],
+      },
+      palette: { accent: [], text: [], background: [], border: [] },
+      mergeDeltaE: 2,
+      setMergeDeltaE: () => {},
+      start: () => {},
+      cancel: () => {},
+    };
+    scanEl.value = { el, scan };
+    return scan;
+  },
+}));
 
 const drawerElements = vi.hoisted(() => [] as Element[]);
 vi.mock('./drawers/TypographyDrawer', async (orig) => {
@@ -68,6 +96,11 @@ beforeEach(() => {
   capture.impl = () => Promise.resolve({ r: 1, g: 2, b: 3, a: 1 });
   document.body.innerHTML = '<div id="host"></div><div id="pageEl"></div>';
   host = document.getElementById('host')!;
+  const chipEl = document.createElement('div');
+  chipEl.getBoundingClientRect = () =>
+    ({ left: 10, top: 10, width: 50, height: 20, right: 60, bottom: 30, x: 10, y: 10, toJSON: () => ({}) }) as DOMRect;
+  document.body.appendChild(chipEl);
+  scanEl.el = chipEl;
   document.elementFromPoint = vi.fn(() => null);
   onClose = vi.fn<() => void>();
 });
@@ -854,5 +887,56 @@ describe('App Copy UI', () => {
       { scope: 'element', element: document.getElementById('pageEl') },
       host,
     );
+  });
+});
+
+describe('App Element / Page tabs', () => {
+  const open = async () => {
+    await act(async () => {
+      render(<App host={host} edits={createEditStore()} onClose={onClose} />, { container: host });
+    });
+  };
+
+  it('opens on the Element tab and switches to the Page tab, stopping inspect', async () => {
+    await open();
+    expect(screen.getByRole('tab', { name: 'Element' }).getAttribute('aria-selected')).toBe('true');
+    fireEvent.click(screen.getByRole('tab', { name: 'Page' }));
+    expect(screen.getByRole('button', { name: 'Copy as CSS variables' })).toBeTruthy();
+    expect(pressed()).toBe('false');
+  });
+
+  it('pressing I on the Page tab returns to the Element tab and starts inspect', async () => {
+    await open();
+    fireEvent.click(screen.getByRole('tab', { name: 'Page' }));
+    key(document.body, 'i');
+    expect(screen.getByRole('tab', { name: 'Element' }).getAttribute('aria-selected')).toBe('true');
+    expect(pressed()).toBe('true');
+  });
+
+  it('shows hover outlines while the pointer is on the panel, and clears them on leaving the tab', async () => {
+    await open();
+    fireEvent.click(screen.getByRole('tab', { name: 'Page' }));
+    fireEvent.mouseEnter(screen.getByTestId('panel-area'));
+    fireEvent.mouseEnter(screen.getByRole('button', { name: /^8\b/ }));
+    expect(screen.getAllByTestId('scan-outline').length).toBeGreaterThan(0);
+    fireEvent.click(screen.getByRole('tab', { name: 'Element' }));
+    expect(screen.queryAllByTestId('scan-outline')).toHaveLength(0);
+    fireEvent.click(screen.getByRole('tab', { name: 'Page' }));
+    expect(screen.queryAllByTestId('scan-outline')).toHaveLength(0);
+  });
+
+  it('does not draw the inspect overlay on the Page tab for a locked selection', async () => {
+    await open();
+    selectPageEl();
+    expect(screen.getByText('0 × 0')).toBeTruthy();
+    fireEvent.click(screen.getByRole('tab', { name: 'Page' }));
+    expect(screen.queryByText('0 × 0')).toBeNull();
+  });
+
+  it('an untrusted tab click does not switch tabs', async () => {
+    await open();
+    vi.mocked(isTrusted).mockReturnValue(false);
+    fireEvent.click(screen.getByRole('tab', { name: 'Page' }));
+    expect(screen.getByRole('tab', { name: 'Element' }).getAttribute('aria-selected')).toBe('true');
   });
 });

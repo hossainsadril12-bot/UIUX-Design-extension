@@ -20,3 +20,7 @@ export const promptTargetItem = storage.defineItem<PromptTarget>('local:pixelLen
 export const codeFormatItem = storage.defineItem<CodeFormat>('local:pixelLens.codeFormat', {
   fallback: 'html-css',
 });
+
+export const mergeDeltaEItem = storage.defineItem<number>('local:pixelLens.mergeDeltaE', {
+  fallback: 2,
+});

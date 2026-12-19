@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Page scan QA</title>
+<style>
+  :root { --brand: #2563eb; --ink: #111827; --surface: #ffffff; --line: #e5e7eb; }
+  body { margin: 0; font-family: Arial, sans-serif; color: var(--ink); background: var(--surface); }
+  header { padding: 24px; }
+  h1 { font-size: 48px; line-height: 56px; font-weight: 700; margin: 0 0 8px; }
+  p { font-size: 16px; line-height: 24px; font-weight: 400; margin: 0 0 8px; }
+  .centered { width: 600px; margin: 0 auto; }
+  .card { padding: 16px; border: 1px solid var(--line); border-radius: 8px; margin-bottom: 24px; }
+  h2 { font-size: 24px; line-height: 32px; font-weight: 600; margin: 0 0 8px; }
+  button { background: var(--brand); color: #fff; padding: 8px 16px; border-radius: 9999px; border: 0; }
+  button.near { background: #2564ea; }
+  .badge { display: inline-block; background: #f97316; color: #111827; padding: 4px 8px; border-radius: 4px; }
+  .row { display: flex; gap: 12px; margin-bottom: 24px; }
+  .avatar { width: 40px; height: 40px; border-radius: 50%; background: var(--line); }
+  #big-list li { font-size: 14px; line-height: 20px; }
+</style>
+</head>
+<body>
+  <header>
+    <h1>Page scan QA</h1>
+    <p>Open the Page tab and check the palette, type styles, spacing and radius.</p>
+  </header>
+
+  <div class="centered">
+    <div class="card">
+      <h2>Card one</h2>
+      <p>First card with a brand button.</p>
+      <button>Brand</button>
+    </div>
+    <div class="card">
+      <h2>Card two</h2>
+      <p>Second card with a brand button.</p>
+      <button>Brand</button>
+    </div>
+    <div class="card">
+      <h2>Card three</h2>
+      <p>Third card with a near-duplicate button.</p>
+      <button class="near">Near duplicate</button>
+    </div>
+  </div>
+
+  <p><span class="badge">Orange badge</span></p>
+
+  <div class="row">
+    <div class="avatar"></div>
+    <div class="avatar"></div>
+    <div class="avatar"></div>
+  </div>
+
+  <div style="display:none; color:#ff00ff">hidden</div>
+  <p style="visibility:hidden; color:#00ff00">hidden</p>
+  <p style="opacity:0; color:#ff0000">hidden</p>
+
+  <h2>Big list</h2>
+  <ul id="big-list"></ul>
+  <script>
+    var list = document.getElementById('big-list');
+    for (var i = 1; i <= 5000; i++) {
+      var li = document.createElement('li');
+      li.textContent = 'Item ' + i;
+      list.appendChild(li);
+    }
+  </script>
+</body>
+</html>

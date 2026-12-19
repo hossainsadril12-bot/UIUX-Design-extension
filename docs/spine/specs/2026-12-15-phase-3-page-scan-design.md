@@ -58,6 +58,7 @@ Each value can be copied, highlighted on the page, and the whole scan can be cop
 ### Elements walked
 
 - Every element under `document.body`, in document order, including the contents of open shadow roots.
+- Also `<html>` and `<body>` themselves, for their colours only (the page background usually sits there). Their spacing, radius and text styles are ignored. Added after Chrome QA, 2026-12-19.
 - The extension's own shadow host and its subtree are skipped.
 - `script`, `style`, `template`, `noscript`, `link`, `meta` and `head` content are skipped.
 - An element with `display: none` is skipped with its whole subtree.

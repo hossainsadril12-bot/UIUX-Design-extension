@@ -1,9 +1,10 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { getBoxModel, getBoxRects } from '../lib/box-model';
 import { measureBetween, siblingGaps } from '../lib/measure';
 import type { Edges, RectLike } from '../lib/types';
 import { formatNumber } from '../lib/units';
 import { Redlines } from './Redlines';
+import { useViewportTick } from './useViewportTick';
 
 const MARGIN_COLOR = 'rgba(246, 178, 107, 0.55)';
 const BORDER_COLOR = 'rgba(255, 229, 153, 0.65)';
@@ -11,26 +12,6 @@ const PADDING_COLOR = 'rgba(147, 196, 125, 0.55)';
 const CONTENT_COLOR = 'rgba(111, 168, 220, 0.55)';
 
 const place = (r: RectLike) => ({ top: r.top, left: r.left, width: r.width, height: r.height });
-
-function useViewportTick(enabled: boolean): number {
-  const [tick, setTick] = useState(0);
-  useEffect(() => {
-    if (!enabled) return;
-    let frame = 0;
-    const bump = () => {
-      cancelAnimationFrame(frame);
-      frame = requestAnimationFrame(() => setTick((t) => t + 1));
-    };
-    window.addEventListener('scroll', bump, true);
-    window.addEventListener('resize', bump);
-    return () => {
-      cancelAnimationFrame(frame);
-      window.removeEventListener('scroll', bump, true);
-      window.removeEventListener('resize', bump);
-    };
-  }, [enabled]);
-  return tick;
-}
 
 function Ring({ rect, edges, color }: { rect: RectLike; edges: Edges; color: string }) {
   return (
