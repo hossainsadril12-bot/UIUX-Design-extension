@@ -183,12 +183,12 @@ Run each item on the test page in Chrome (`npm run dev`) and again in Firefox (`
 - [ ] 67. Repeat 54–56 in the light theme: the scope buttons, tabs, dropdowns and confirmation are readable.
 - [ ] 68. On a page where capture fails (for example a site with a strict Content-Security-Policy), open Copy UI and select an element: the section shows "Could not capture this page." within about 2 seconds, never an endless "Capturing…". Hide the section and nothing is captured again until it is shown.
 - [ ] 69. Repeat 54–63 in Firefox (each download saves the named file).
-- [ ] 70. On `test-pages/page-scan.html`, open the panel: it opens on the Element tab. Click Page: "Scanning page…" shows with a moving bar, and the page still scrolls during the scan.
+- [ ] 70. On `test-pages/page-scan.html`, open the panel: it opens on the Element tab. Click Page: "Scanning page…" shows with a moving bar, and the page still scrolls during the scan. In a short window, scroll the panel: the Element and Page tabs stay under the header, and switching tabs starts at the top.
 - [ ] 71. Click Rescan, then Cancel at once: "Scan cancelled: partial results" shows with partial counts. Click Rescan and let it finish.
 - [ ] 72. Accent shows `#2563eb` with `--brand` first, and `#f97316`. Open the chevron on `#2563eb`: `#2564ea` is a variant with ΔE below 1.
 - [ ] 73. Set Merge ΔE to 0: `#2564ea` becomes its own row. Close and reopen the panel, open Page: Merge ΔE is still 0. Set it back to 2.
 - [ ] 74. Text shows `#111827` with `--ink`; Background shows `#ffffff` with `--surface`; Border shows `#e5e7eb` with `--line`. `#ff00ff`, `#00ff00` and `#ff0000` appear nowhere.
-- [ ] 75. Type styles list H1 `Arial 48/56 Bold`, H2 `Arial 24/32 Semibold` and the paragraph and list styles (the rendered family is whatever Arial resolves to on this machine).
+- [ ] 75. Type styles list H1 `Arial 48/56 Bold`, H2 `Arial 24/32 Semibold` and the paragraph and list styles (the rendered family is whatever Arial resolves to on this machine). On a site with fractional letter-spacing (for example `-0.2px`), the row shows that value, not `0px` or `-0.5px`.
 - [ ] 76. Spacing includes 4, 8, 12, 16 and 24 (the list's default padding adds 40) and no value from the 600px wrapper's auto margins. Radius shows 4, 8, 9999 and 50%.
 - [ ] 77. Hover the `#2563eb` row: every brand button is outlined on the page, also while the pointer stays on the panel. Hover a big-list type style: 300 outlines and "+N more".
 - [ ] 78. Click `#2563eb`: it copies `#2563eb`. Switch the format bar to RGB and click again: `rgb(37 99 235)` pastes. Click the H1 row: the CSS block pastes. Click the `16` chip: `16px` pastes.
