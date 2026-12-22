@@ -78,6 +78,27 @@ describe('collectElement', () => {
     expect(collectElement(el('<div><b>x</b></div>'), style(base), box, family)!.text).toBeNull();
   });
 
+  it.each([
+    ['-0.2px', -0.2],
+    ['-0.32px', -0.32],
+    ['0.2px', 0.2],
+    ['-0.0224px', -0.022],
+    ['1px', 1],
+  ])('keeps a letter-spacing of %s to 0.001px instead of the nearest 0.5px', (value, expected) => {
+    const v = collectElement(el('<p>Hi</p>'), style({ ...base, 'letter-spacing': value }), box, family)!;
+    expect(v.text!.letterSpacing).toBe(expected);
+  });
+
+  it('rounds font size and line-height to the nearest 0.5px', () => {
+    const v = collectElement(el('<p>Hi</p>'), style({ ...base, 'font-size': '16.3px', 'line-height': '24.2px' }), box, family)!;
+    expect(v.text).toMatchObject({ size: 16.5, lineHeight: 24 });
+  });
+
+  it('never reports a letter-spacing of negative zero', () => {
+    const v = collectElement(el('<p>Hi</p>'), style({ ...base, 'letter-spacing': '-0.0001px' }), box, family)!;
+    expect(v.text!.letterSpacing).toBe(0);
+  });
+
   it('reads spacing, gaps only on flex/grid, and drops auto-centring margins', () => {
     const v = collectElement(
       el('<div></div>'),

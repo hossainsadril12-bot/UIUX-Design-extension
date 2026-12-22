@@ -11,6 +11,8 @@ const GAP_DISPLAYS = new Set(['flex', 'inline-flex', 'grid', 'inline-grid']);
 const BLOCK_DISPLAYS = new Set(['block', 'flex', 'grid', 'table', 'flow-root']);
 
 export const roundHalf = (n: number): number => Math.round(n * 2) / 2;
+/** Letter-spacing is often a fraction of a pixel, so it keeps 0.001px. `+ 0` turns -0 into 0. */
+const roundFine = (n: number): number => Math.round(n * 1000) / 1000 + 0;
 
 const num = (value: string): number => {
   const n = parseFloat(value);
@@ -62,16 +64,16 @@ export function collectElement(
   for (const token of extractColorTokens(get('box-shadow'))) add('shadow', token);
   for (const token of extractColorTokens(get('text-shadow'))) add('shadow', token);
 
-  const lengthOrNormal = (value: string): number | 'normal' =>
-    value === 'normal' || value === '' ? 'normal' : roundHalf(num(value));
+  const lengthOrNormal = (value: string, round: (n: number) => number): number | 'normal' =>
+    value === 'normal' || value === '' ? 'normal' : round(num(value));
   const text = direct
     ? {
         tag,
         family: renderedFamily(get('font-family')),
         size: roundHalf(num(get('font-size'))),
         weight: parseInt(get('font-weight'), 10) || 400,
-        lineHeight: lengthOrNormal(get('line-height')),
-        letterSpacing: lengthOrNormal(get('letter-spacing')),
+        lineHeight: lengthOrNormal(get('line-height'), roundHalf),
+        letterSpacing: lengthOrNormal(get('letter-spacing'), roundFine),
       }
     : null;
 

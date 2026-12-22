@@ -933,6 +933,22 @@ describe('App Element / Page tabs', () => {
     expect(screen.queryByText('0 × 0')).toBeNull();
   });
 
+  it('keeps the tabs outside the scrolling area, so they stay visible in a long panel', async () => {
+    await open();
+    const scroll = screen.getByTestId('panel-scroll');
+    expect(scroll.previousElementSibling).toBe(screen.getByRole('tablist'));
+    fireEvent.click(screen.getByRole('tab', { name: 'Page' }));
+    expect(screen.getByTestId('panel-scroll').contains(screen.getByRole('button', { name: 'Copy as CSS variables' }))).toBe(true);
+    expect(screen.getByTestId('panel-scroll').contains(screen.getByRole('tablist'))).toBe(false);
+  });
+
+  it('starts at the top of the other tab after switching from a scrolled tab', async () => {
+    await open();
+    screen.getByTestId('panel-scroll').scrollTop = 200;
+    fireEvent.click(screen.getByRole('tab', { name: 'Page' }));
+    expect(screen.getByTestId('panel-scroll').scrollTop).toBe(0);
+  });
+
   it('an untrusted tab click does not switch tabs', async () => {
     await open();
     vi.mocked(isTrusted).mockReturnValue(false);

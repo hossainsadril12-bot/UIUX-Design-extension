@@ -293,8 +293,9 @@ export function App({ host, edits, onClose }: AppProps) {
             onClose={onClose}
             footer={<PanelFooter edits={edits} selected={selected} locked={before} />}
             drawer={drawerNode}
+            tabs={<PanelTabs tab={tab} onTab={changeTab} />}
+            scrollKey={tab}
           >
-            <PanelTabs tab={tab} onTab={changeTab} />
             {tab === 'element' ? (
               <>
               <PickerSection picked={picked} mode={mode} onPick={() => void start()} />

@@ -100,7 +100,7 @@ Radius:
 
 - `border-*-radius` for the four corners. Pixel values above 0 are kept. Percentage values are kept as written (for example `50%`). For an elliptical corner only the horizontal radius is used.
 
-Values are rounded to the nearest 0.5 px for spacing, radius, font size and line-height.
+Values are rounded to the nearest 0.5 px for spacing, radius, font size and line-height. Letter-spacing is often a fraction of a pixel, so it keeps 0.001 px.
 
 ### CSS variable names
 

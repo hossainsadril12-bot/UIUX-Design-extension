@@ -23,7 +23,7 @@ The owner is a UI/UX designer who vibe codes, so prefer common, AI-friendly patt
 | Task | Command |
 | --- | --- |
 | Install | `npm install` (runs `wxt prepare`) |
-| Tests | `npm test` (or `npx vitest run`); 732 tests |
+| Tests | `npm test` (or `npx vitest run`); 742 tests |
 | Type check | `npm run compile` (or `npx tsc --noEmit`) |
 | Build | `npm run build` (Chrome) or `npm run build:firefox` |
 | Dev | `npm run dev` or `npm run dev:firefox` |

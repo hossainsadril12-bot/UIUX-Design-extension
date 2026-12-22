@@ -18,6 +18,10 @@ export interface PanelProps {
   onClose: () => void;
   footer: ReactNode;
   drawer: ReactNode;
+  /** Stays under the header while the content scrolls. */
+  tabs: ReactNode;
+  /** A new value gives a fresh scroll area, so the content starts at the top. */
+  scrollKey: string;
   children: ReactNode;
 }
 
@@ -35,6 +39,8 @@ export function Panel({
   onClose,
   footer,
   drawer,
+  tabs,
+  scrollKey,
   children,
 }: PanelProps) {
   const { ref, position, handleProps } = useDraggable({
@@ -124,7 +130,8 @@ export function Panel({
             ✕
           </button>
         </header>
-        <div className="flex-1 overflow-y-auto">{children}</div>
+        {tabs}
+        <div key={scrollKey} data-testid="panel-scroll" className="flex-1 overflow-y-auto">{children}</div>
         {footer}
       </div>
       {drawer && (
