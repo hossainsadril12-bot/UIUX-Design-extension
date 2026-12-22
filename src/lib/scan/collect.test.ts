@@ -89,6 +89,11 @@ describe('collectElement', () => {
     expect(v.text!.letterSpacing).toBe(expected);
   });
 
+  it('rounds font size and line-height to the nearest 0.5px', () => {
+    const v = collectElement(el('<p>Hi</p>'), style({ ...base, 'font-size': '16.3px', 'line-height': '24.2px' }), box, family)!;
+    expect(v.text).toMatchObject({ size: 16.5, lineHeight: 24 });
+  });
+
   it('never reports a letter-spacing of negative zero', () => {
     const v = collectElement(el('<p>Hi</p>'), style({ ...base, 'letter-spacing': '-0.0001px' }), box, family)!;
     expect(v.text!.letterSpacing).toBe(0);

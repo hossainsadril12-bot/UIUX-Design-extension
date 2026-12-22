@@ -57,6 +57,11 @@ describe('PageTab', () => {
     expect(scanning.cancel).toHaveBeenCalled();
   });
 
+  it('shows the full type style as a tooltip, because a long label is cut off', () => {
+    renderTab(scanOf());
+    expect(screen.getByText('Inter 48/56 Bold').getAttribute('title')).toBe('Inter 48/56 Bold');
+  });
+
   it('shows the error view with a Rescan button', () => {
     const scan = scanOf({ status: 'error', data: null, palette: null });
     renderTab(scan);

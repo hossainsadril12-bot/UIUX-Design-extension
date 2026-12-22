@@ -15,7 +15,7 @@ export function TypeStyleList({ rows, onHighlight }: { rows: readonly TypeStyleR
           className="w-full rounded px-1 py-0.5"
         >
           <span title={row.tag} className="w-12 shrink-0 truncate text-[10px] font-semibold uppercase text-neutral-500 dark:text-neutral-400">{row.tag}</span>
-          <span className="min-w-0 flex-1 truncate">{typeStyleLabel(row)}</span>
+          <span title={typeStyleLabel(row)} className="min-w-0 flex-1 truncate">{typeStyleLabel(row)}</span>
           <span className="shrink-0 text-neutral-500 dark:text-neutral-400">{row.count}</span>
         </ScanRow>
       ))}

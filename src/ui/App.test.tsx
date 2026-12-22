@@ -936,7 +936,7 @@ describe('App Element / Page tabs', () => {
   it('keeps the tabs outside the scrolling area, so they stay visible in a long panel', async () => {
     await open();
     const scroll = screen.getByTestId('panel-scroll');
-    expect(scroll.contains(screen.getByRole('tablist'))).toBe(false);
+    expect(scroll.previousElementSibling).toBe(screen.getByRole('tablist'));
     fireEvent.click(screen.getByRole('tab', { name: 'Page' }));
     expect(screen.getByTestId('panel-scroll').contains(screen.getByRole('button', { name: 'Copy as CSS variables' }))).toBe(true);
     expect(screen.getByTestId('panel-scroll').contains(screen.getByRole('tablist'))).toBe(false);
